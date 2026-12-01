@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, Upload, FileText, Check, Loader2 } from "lucide-react";
 import { useEntradasNfe } from "@/hooks/useEntradasNfe";
+import { podeEmitirDevolucao } from "@/lib/devolucaoCompra";
 import { useNotasFiscais } from "@/hooks/useNotasFiscais";
 import { parseNfeXml, NfeParsed } from "@/lib/nfeXmlParser";
 import { toast } from "sonner";
@@ -135,6 +136,26 @@ export function ContraNotaDialog({ open, onOpenChange, onSelect }: ContraNotaDia
   }).slice(0, 50);
 
   const handleSelectFromSystem = (nota: (typeof allNotas)[0]) => {
+    // Mesmas regras da tela de Entradas de NF-e: devolução só com entrada no estoque,
+    // sem contra-nota válida e enquanto houver saldo a devolver.
+    if (nota.source === "entrada") {
+      const e: any = entradasNfe.find((x: any) => x.id === nota.id);
+      if (e && !podeEmitirDevolucao({
+        finalizada: e.status === "finalizado",
+        contraNotaAtiva: !!e.contra_nota?.ativa,
+        devolucaoAtiva: !!e.devolucao_nota?.ativa,
+        devolucaoCompleta: !!e.devolucao_completa,
+      })) {
+        toast.error(
+          e.status !== "finalizado"
+            ? "Finalize a entrada no estoque antes de emitir a devolução."
+            : e.contra_nota?.ativa
+              ? `Já existe contra-nota (NF-e nº ${e.contra_nota.numero}) para esta compra.`
+              : "Todos os itens desta compra já foram devolvidos.",
+        );
+        return;
+      }
+    }
     // If the nota has XML, parse it for full data
     if (nota.xml_content) {
       try {
