@@ -1,3 +1,4 @@
+import { calcularSaldosDevolucao, devolucaoCompleta, mapItemEntradaDevolucao } from '@/lib/devolucaoCompra';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -97,6 +98,8 @@ export function useEntradasNfe(granjaId?: string | null, safraId?: string | null
         .filter((c: string) => c.length === 44);
 
       const refsByChave: Record<string, { contra?: any; devolucao?: any }> = {};
+      // IDs de todas as devoluções válidas por chave (para controle de devolução parcial)
+      const devAtivasByChave: Record<string, string[]> = {};
       if (chaves.length > 0) {
         const { data: refs } = await supabase
           .from('notas_fiscais_referenciadas')
@@ -129,6 +132,9 @@ export function useEntradasNfe(granjaId?: string | null, safraId?: string | null
             createdAt: nf.created_at,
             ativa: isNotaAtiva(nf.status),
           };
+          if (tipo === 'devolucao' && candidate.ativa) {
+            (devAtivasByChave[r.chave_nfe] ||= []).push(nf.id);
+          }
           const current = bucket[tipo];
           if (
             !current ||
@@ -142,6 +148,28 @@ export function useEntradasNfe(granjaId?: string | null, safraId?: string | null
         });
       }
 
+      // Saldo a devolver: compara itens da entrada com itens das devoluções válidas
+      const completaPorEntrada: Record<string, boolean> = {};
+      const entradasComDev = (data || []).filter((e: any) => devAtivasByChave[(e.chave_acesso || '').replace(/\D/g, '')]);
+      if (entradasComDev.length > 0) {
+        const notaIds = entradasComDev.flatMap((e: any) => devAtivasByChave[(e.chave_acesso || '').replace(/\D/g, '')]);
+        const [{ data: itensDev }, { data: itensEnt }] = await Promise.all([
+          supabase.from('notas_fiscais_itens').select('nota_fiscal_id, codigo, descricao, quantidade').in('nota_fiscal_id', notaIds),
+          supabase.from('entradas_nfe_itens')
+            .select('id, entrada_nfe_id, quantidade, produto_xml_codigo, produto_xml_descricao, produto:produto_id(nome, codigo)')
+            .in('entrada_nfe_id', entradasComDev.map((e: any) => e.id)),
+        ]);
+        for (const e of entradasComDev as any[]) {
+          const ids = new Set(devAtivasByChave[(e.chave_acesso || '').replace(/\D/g, '')]);
+          const saldos = calcularSaldosDevolucao(
+            ((itensEnt || []) as any[]).filter((i) => i.entrada_nfe_id === e.id).map(mapItemEntradaDevolucao),
+            ((itensDev || []) as any[]).filter((i) => ids.has(i.nota_fiscal_id))
+              .map((i) => ({ codigo: i.codigo || '', descricao: i.descricao || '', quantidade: Number(i.quantidade || 0) })),
+          );
+          completaPorEntrada[e.id] = devolucaoCompleta(saldos);
+        }
+      }
+
       return (data || []).map((e: any) => {
         const chave = (e.chave_acesso || '').replace(/\D/g, '');
         const bucket = refsByChave[chave] || {};
@@ -149,7 +177,7 @@ export function useEntradasNfe(granjaId?: string | null, safraId?: string | null
           (bucket.contra && (bucket.contra.status === 'autorizada' || bucket.contra.status === 'autorizado')) ||
           (bucket.devolucao && (bucket.devolucao.status === 'autorizada' || bucket.devolucao.status === 'autorizado'));
         const status = e.status === 'pendente' && temAutorizada ? 'finalizado' : e.status;
-        return { ...e, status, contra_nota: bucket.contra || null, devolucao_nota: bucket.devolucao || null };
+        return { ...e, status, contra_nota: bucket.contra || null, devolucao_nota: bucket.devolucao || null, devolucao_completa: !!completaPorEntrada[e.id] };
       });
     },
   });

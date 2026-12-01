@@ -1,3 +1,4 @@
+import { podeEmitirContraNota, podeEmitirDevolucao } from '@/lib/devolucaoCompra';
 import { useState, useEffect } from "react";
 import { labelInscricao } from "@/lib/inscricaoLabel";
 import { useNavigate } from "react-router-dom";
@@ -155,6 +156,15 @@ export default function EntradasNfe() {
       const f: any = e.fornecedor || {};
       const cpfCnpj = (f.cpf_cnpj || '').replace(/\D/g, '');
       const isDevolucao = modo === 'devolucao';
+      const linha: any = (entradas || []).find((x: any) => x.id === entradaId);
+      if (linha && !isDevolucao && linha.devolucao_nota?.ativa) {
+        toast.error('Já existe devolução válida para esta compra. Cancele-a antes de emitir contra-nota.');
+        return;
+      }
+      if (linha && isDevolucao && linha.contra_nota?.ativa) {
+        toast.error('Já existe contra-nota válida para esta compra. Cancele-a antes de emitir devolução.');
+        return;
+      }
       // Na devolução, usa apenas os itens/quantidades escolhidos no diálogo (recalcula valores proporcionalmente)
       const itensSrc: any[] = (e.itens || []).flatMap((it: any) => {
         if (!isDevolucao || !opcoes) return [it];
@@ -524,34 +534,43 @@ export default function EntradasNfe() {
                           const cnAtiva = !!e.contra_nota?.ativa;
                           const devAtiva = !!e.devolucao_nota?.ativa;
                           const semEstoque = e.status !== 'finalizado';
+                          const estado = { finalizada: !semEstoque, contraNotaAtiva: cnAtiva, devolucaoAtiva: devAtiva, devolucaoCompleta: !!e.devolucao_completa };
+                          const cnLiberada = podeEmitirContraNota(estado);
+                          const devLiberada = podeEmitirDevolucao(estado);
                           const msgEstoque = 'Bloqueado: finalize a entrada no estoque antes de emitir';
                           return (
                             <>
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                disabled={gerandoContraNota || cnAtiva || semEstoque}
-                                onClick={() => cnAtiva ? navigate(`/notas-fiscais/${e.contra_nota.id}`) : handleGerarContraNota(e.id, 'contra')}
-                                title={semEstoque && !cnAtiva ? `${msgEstoque} a contra-nota` : cnAtiva
+                                disabled={gerandoContraNota || !cnLiberada}
+                                onClick={() => handleGerarContraNota(e.id, 'contra')}
+                                title={semEstoque && !cnAtiva ? `${msgEstoque} a contra-nota` : devAtiva && !cnAtiva
+                                  ? `Bloqueado: já existe devolução (NF-e nº ${e.devolucao_nota.numero}) para esta compra. Cancele a devolução para emitir contra-nota.`
+                                  : cnAtiva
                                   ? `Contra-nota já emitida (NF-e nº ${e.contra_nota.numero}) — clique no selo para abrir`
                                   : e.contra_nota
                                     ? `Contra-nota anterior nº ${e.contra_nota.numero} foi cancelada. Clique para emitir nova contra-nota.`
                                     : 'Emitir Contra-nota de entrada (NF-e do produtor para compra de máquinas/equipamentos)'}
                               >
-                                <FileInput className={`h-4 w-4 ${cnAtiva ? 'text-muted-foreground' : 'text-emerald-600'}`} />
+                                <FileInput className={`h-4 w-4 ${!cnLiberada ? 'text-muted-foreground' : 'text-emerald-600'}`} />
                               </Button>
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                disabled={gerandoContraNota || devAtiva || semEstoque}
-                                onClick={() => devAtiva ? navigate(`/notas-fiscais/${e.devolucao_nota.id}`) : setDevolucaoEntradaId(e.id)}
-                                title={semEstoque && !devAtiva ? `${msgEstoque} a devolução` : devAtiva
-                                  ? `Devolução já emitida (NF-e nº ${e.devolucao_nota.numero})`
+                                disabled={gerandoContraNota || !devLiberada}
+                                onClick={() => setDevolucaoEntradaId(e.id)}
+                                title={semEstoque ? `${msgEstoque} a devolução` : cnAtiva
+                                  ? `Bloqueado: já existe contra-nota (NF-e nº ${e.contra_nota.numero}) para esta compra. Cancele a contra-nota para emitir devolução.`
+                                  : e.devolucao_completa
+                                  ? `Todos os itens já foram devolvidos (última NF-e nº ${e.devolucao_nota?.numero})`
+                                  : devAtiva
+                                  ? `Devolução parcial emitida (NF-e nº ${e.devolucao_nota.numero}). Clique para devolver o restante.`
                                   : e.devolucao_nota
                                     ? `Devolução anterior nº ${e.devolucao_nota.numero} foi cancelada. Clique para emitir nova devolução.`
                                     : 'Emitir NF-e de Devolução de compra'}
                               >
-                                <FileOutput className={`h-4 w-4 ${devAtiva ? 'text-muted-foreground' : 'text-blue-600'}`} />
+                                <FileOutput className={`h-4 w-4 ${!devLiberada ? 'text-muted-foreground' : 'text-blue-600'}`} />
                               </Button>
                             </>
                           );

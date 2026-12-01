@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNumber } from "@/lib/formatters";
+import { calcularSaldosDevolucao, mapItemEntradaDevolucao } from "@/lib/devolucaoCompra";
 
 export interface ItemDevolucaoSelecionado {
   id: string;
@@ -33,6 +34,48 @@ interface ItemEntrada {
   unidade: string;
   quantidade: number;
   valor_unitario: number;
+  devolvido: number;
+  saldo: number;
+}
+
+const INATIVOS = ["cancelado", "cancelada", "inutilizado", "inutilizada", "rejeitado", "rejeitada", "erro_autorizacao"];
+
+/** Carrega itens da entrada e desconta as quantidades já devolvidas em devoluções válidas. */
+async function carregarItensComSaldo(entradaId: string): Promise<ItemEntrada[]> {
+  const [{ data: rows }, { data: ent }] = await Promise.all([
+    supabase
+      .from("entradas_nfe_itens")
+      .select("id, quantidade, valor_unitario, unidade_medida, produto_xml_codigo, produto_xml_descricao, produto:produto_id(nome, codigo)")
+      .eq("entrada_nfe_id", entradaId),
+    supabase.from("entradas_nfe").select("chave_acesso").eq("id", entradaId).maybeSingle(),
+  ]);
+  const itens: any[] = rows || [];
+  const chave = ((ent as any)?.chave_acesso || "").replace(/\D/g, "");
+  let devolvidos: { codigo: string; descricao: string; quantidade: number }[] = [];
+  if (chave.length === 44) {
+    const { data: refs } = await supabase
+      .from("notas_fiscais_referenciadas")
+      .select("nota_fiscal:notas_fiscais(id, status, natureza_operacao)")
+      .eq("chave_nfe", chave);
+    const ids = ((refs || []) as any[])
+      .map((r) => r.nota_fiscal)
+      .filter((nf) => nf && /^devolu[cç][aã]o/i.test(nf.natureza_operacao || "") && !INATIVOS.includes((nf.status || "").toLowerCase()))
+      .map((nf) => nf.id);
+    if (ids.length > 0) {
+      const { data: dev } = await supabase.from("notas_fiscais_itens").select("codigo, descricao, quantidade").in("nota_fiscal_id", ids);
+      devolvidos = ((dev || []) as any[]).map((d) => ({ codigo: d.codigo || "", descricao: d.descricao || "", quantidade: Number(d.quantidade || 0) }));
+    }
+  }
+  const saldos = calcularSaldosDevolucao(itens.map(mapItemEntradaDevolucao), devolvidos);
+  return itens.map((it) => ({
+    id: it.id,
+    descricao: it.produto?.nome || it.produto_xml_descricao || "-",
+    unidade: it.unidade_medida || "",
+    quantidade: Number(it.quantidade || 0),
+    valor_unitario: Number(it.valor_unitario || 0),
+    devolvido: saldos[it.id]?.devolvido ?? 0,
+    saldo: saldos[it.id]?.saldo ?? Number(it.quantidade || 0),
+  }));
 }
 
 const MOTIVOS = [
@@ -56,24 +99,13 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
     let ativo = true;
     setLoading(true);
     setMotivo("");
-    supabase
-      .from("entradas_nfe_itens")
-      .select("id, quantidade, valor_unitario, unidade_medida, produto_xml_descricao, produto:produto_id(nome)")
-      .eq("entrada_nfe_id", entradaId)
-      .then(({ data }) => {
-        const rows: any[] | null = data;
+    carregarItensComSaldo(entradaId)
+      .then((lista) => {
         if (!ativo) return;
-        const lista: ItemEntrada[] = (rows || []).map((it: any) => ({
-          id: it.id,
-          descricao: it.produto?.nome || it.produto_xml_descricao || "-",
-          unidade: it.unidade_medida || "",
-          quantidade: Number(it.quantidade || 0),
-          valor_unitario: Number(it.valor_unitario || 0),
-        }));
         setItens(lista);
-        setSel(Object.fromEntries(lista.map((i) => [i.id, i.quantidade])));
-        setLoading(false);
-      });
+        setSel(Object.fromEntries(lista.filter((i) => i.saldo > 0).map((i) => [i.id, i.saldo])));
+      })
+      .finally(() => { if (ativo) setLoading(false); });
     return () => { ativo = false; };
   }, [entradaId]);
 
@@ -82,13 +114,13 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
     [itens, sel],
   );
   const selecionados = itens.filter((i) => sel[i.id] !== undefined && sel[i.id] > 0);
-  const qtdInvalida = itens.some((i) => sel[i.id] !== undefined && (sel[i.id] <= 0 || sel[i.id] > i.quantidade));
+  const qtdInvalida = itens.some((i) => sel[i.id] !== undefined && (sel[i.id] <= 0 || sel[i.id] > i.saldo));
   const podeConfirmar = selecionados.length > 0 && !qtdInvalida && motivo.trim().length >= 5 && !gerando;
 
   const toggle = (item: ItemEntrada, checked: boolean) => {
     setSel((prev) => {
       const n = { ...prev };
-      if (checked) n[item.id] = item.quantidade; else delete n[item.id];
+      if (checked) n[item.id] = item.saldo; else delete n[item.id];
       return n;
     });
   };
@@ -113,6 +145,8 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
                   <TableHead className="w-10" />
                   <TableHead>Produto</TableHead>
                   <TableHead className="text-right">Qtd. comprada</TableHead>
+                  <TableHead className="text-right">Já devolvido</TableHead>
+                  <TableHead className="text-right">Saldo</TableHead>
                   <TableHead className="text-right w-36">Qtd. a devolver</TableHead>
                   <TableHead className="text-right">Valor</TableHead>
                 </TableRow>
@@ -121,20 +155,23 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
                 {itens.map((i) => {
                   const marcado = sel[i.id] !== undefined;
                   const q = sel[i.id] ?? 0;
-                  const erro = marcado && (q <= 0 || q > i.quantidade);
+                  const erro = marcado && (q <= 0 || q > i.saldo);
+                  const esgotado = i.saldo <= 0;
                   return (
                     <TableRow key={i.id}>
                       <TableCell>
-                        <Checkbox checked={marcado} onCheckedChange={(c) => toggle(i, c === true)} aria-label={`Devolver ${i.descricao}`} />
+                        <Checkbox disabled={esgotado} checked={marcado} onCheckedChange={(c) => toggle(i, c === true)} aria-label={`Devolver ${i.descricao}`} />
                       </TableCell>
                       <TableCell className="max-w-[240px] truncate">{i.descricao}</TableCell>
                       <TableCell className="text-right">{formatNumber(i.quantidade, 2)} {i.unidade}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{formatNumber(i.devolvido, 2)}</TableCell>
+                      <TableCell className="text-right font-medium">{formatNumber(i.saldo, 2)}</TableCell>
                       <TableCell className="text-right">
                         <Input
                           type="number"
                           step="any"
                           min={0}
-                          max={i.quantidade}
+                          max={i.saldo}
                           disabled={!marcado}
                           value={marcado ? q : ""}
                           onChange={(ev) => setSel((p) => ({ ...p, [i.id]: Number(ev.target.value) }))}
@@ -146,7 +183,7 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
                   );
                 })}
                 {itens.length === 0 && (
-                  <TableRow><TableCell colSpan={5} className="text-center py-6 text-muted-foreground">Nenhum item nesta entrada</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="text-center py-6 text-muted-foreground">Nenhum item nesta entrada</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
@@ -154,7 +191,7 @@ export function DevolucaoCompraDialog({ entradaId, onOpenChange, onConfirm, gera
         )}
 
         <div className="flex justify-end text-sm font-semibold">Total da devolução: {brl(total)}</div>
-        {qtdInvalida && <p className="text-sm text-destructive">A quantidade a devolver deve ser maior que zero e não pode passar da quantidade comprada.</p>}
+        {qtdInvalida && <p className="text-sm text-destructive">A quantidade a devolver deve ser maior que zero e não pode passar do saldo ainda não devolvido.</p>}
 
         <div className="space-y-2">
           <Label htmlFor="motivo-devolucao">Motivo da devolução *</Label>
