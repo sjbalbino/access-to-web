@@ -108,6 +108,9 @@ function grupoPisCofins(it: Rec, tipo: "pis" | "cofins"): Rec {
  * Sem ele a SEFAZ rejeita com 1033 ("Não informado o grupo de redução de alíquota").
  * Mantido em sincronia com src/lib/focusNfeMapper.ts.
  */
+/** CSTs de IBS/CBS com diferimento: exigem o grupo gDif (Rejeição 1030). */
+const CSTS_IBS_CBS_COM_DIFERIMENTO = ["510", "515"];
+
 const CSTS_IBS_CBS_COM_REDUCAO = ["200", "210", "220", "221", "222", "510", "515"];
 
 function percentualReducaoPadrao(classTrib: string, cst: string): number | undefined {
@@ -135,15 +138,31 @@ function grupoIbsCbs(it: Rec): Rec | undefined {
   const gRed = (aliq: number) =>
     red === undefined ? undefined : { pRedAliq: red, pAliqEfet: Number((aliq * (1 - red / 100)).toFixed(4)) };
 
+  // CST 510/515 = diferimento: a SEFAZ exige o grupo gDif (Rejeição 1030).
+  // Com diferimento total (padrão 100%) o valor do tributo vai para vDif e o devido fica 0.
+  const temDif = CSTS_IBS_CBS_COM_DIFERIMENTO.includes(cst);
+  const pDifInf = Number(it.ibs_cbs_percentual_diferimento);
+  const pDif = temDif ? (Number.isFinite(pDifInf) && pDifInf > 0 ? pDifInf : 100) : 0;
+  // No diferimento, o tributo é recalculado pela alíquota efetiva (após redução)
+  // para que vDif + vTributo batam com vBC × pAliqEfet (validação SEFAZ).
+  const vBCNum = num(it.ibs_cbs_base_calculo);
+  const efetivo = (aliq: number, valor: number) =>
+    temDif ? r2(vBCNum * (red !== undefined ? aliq * (1 - red / 100) : aliq) / 100) : valor;
+  const vIBSUFb = efetivo(pIBSUF, vIBSUF), vIBSMunb = efetivo(pIBSMun, vIBSMun);
+  const vCBSBruto = efetivo(pCBS, m(it.cbs_valor));
+  const dif = (valor: number) => (temDif ? r2(valor * pDif / 100) : 0);
+  const gDif = (valor: number) => (temDif ? { pDif, vDif: dif(valor) } : undefined);
+  const devido = (valor: number) => r2(valor - dif(valor));
+
   return {
     CST: cst,
     cClassTrib: classTrib,
     gIBSCBS: {
       vBC: m(it.ibs_cbs_base_calculo),
-      gIBSUF: { pIBSUF, gRed: gRed(pIBSUF), vIBSUF },
-      gIBSMun: { pIBSMun, gRed: gRed(pIBSMun), vIBSMun },
-      vIBS: r2(vIBSUF + vIBSMun),
-      gCBS: { pCBS, gRed: gRed(pCBS), vCBS: m(it.cbs_valor) },
+      gIBSUF: { pIBSUF, gDif: gDif(vIBSUFb), gRed: gRed(pIBSUF), vIBSUF: devido(vIBSUFb) },
+      gIBSMun: { pIBSMun, gDif: gDif(vIBSMunb), gRed: gRed(pIBSMun), vIBSMun: devido(vIBSMunb) },
+      vIBS: r2(devido(vIBSUFb) + devido(vIBSMunb)),
+      gCBS: { pCBS, gDif: gDif(vCBSBruto), gRed: gRed(pCBS), vCBS: devido(vCBSBruto) },
     },
   };
 }
@@ -258,16 +277,21 @@ export async function montarPayloadAcbr(
     : undefined;
 
   const ibsItens = det.filter((d) => d.imposto.IBSCBS);
+  // Soma a partir dos grupos já montados (respeita diferimento)
+  const somaG = (grupo: string, campo: string) => r2(ibsItens.reduce((t, d) => {
+    const g = (d.imposto.IBSCBS as any).gIBSCBS[grupo] || {};
+    return t + num(campo === "vDif" ? g.gDif?.vDif : g[campo]);
+  }, 0));
   const IBSCBSTot = ibsItens.length
     ? {
       vBCIBSCBS: r2(ibsItens.reduce((t, d) => t + num(d.imposto.IBSCBS!.gIBSCBS.vBC), 0)),
       gIBS: {
-        gIBSUF: { vDif: 0, vDevTrib: 0, vIBSUF: soma("ibs_uf_valor") },
-        gIBSMun: { vDif: 0, vDevTrib: 0, vIBSMun: soma("ibs_mun_valor") },
-        vIBS: r2(soma("ibs_uf_valor") + soma("ibs_mun_valor")),
+        gIBSUF: { vDif: somaG("gIBSUF", "vDif"), vDevTrib: 0, vIBSUF: somaG("gIBSUF", "vIBSUF") },
+        gIBSMun: { vDif: somaG("gIBSMun", "vDif"), vDevTrib: 0, vIBSMun: somaG("gIBSMun", "vIBSMun") },
+        vIBS: r2(somaG("gIBSUF", "vIBSUF") + somaG("gIBSMun", "vIBSMun")),
         vCredPres: 0, vCredPresCondSus: 0,
       },
-      gCBS: { vDif: 0, vDevTrib: 0, vCBS: soma("cbs_valor"), vCredPres: 0, vCredPresCondSus: 0 },
+      gCBS: { vDif: somaG("gCBS", "vDif"), vDevTrib: 0, vCBS: somaG("gCBS", "vCBS"), vCredPres: 0, vCredPresCondSus: 0 },
     }
     : undefined;
 
