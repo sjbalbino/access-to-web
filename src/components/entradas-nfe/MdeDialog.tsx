@@ -481,7 +481,7 @@ export function MdeDialog({ open, onOpenChange }: MdeDialogProps) {
 
       // 3. Preparar itens e tentar auto-vincular produtos
       etapa(3);
-      const { ids: prodIds, criados } = await resolverOuCriarProdutos(parsed.itens);
+      const { ids: prodIds, criados } = await resolverOuCriarProdutos(parsed.itens, fornecedorId);
       if (criados) toast.info(`${criados} produto(s) cadastrado(s) automaticamente.`);
       const itens = parsed.itens.map((item, i) => {
         const existingProd = prodIds[i] ? { id: prodIds[i] } : null;

@@ -50,6 +50,13 @@ export interface NfeItem {
   baseCofins: number;
   aliqCofins: number;
   valorCofins: number;
+  /** GTIN/EAN do produto (cEAN), vazio quando "SEM GTIN". */
+  codigoBarras?: string;
+  /** Reforma tributária (grupo IBSCBS), quando presente no XML. */
+  cstIbsCbs?: string;
+  cClassTrib?: string;
+  aliqIbs?: number;
+  aliqCbs?: number;
 }
 
 export interface NfeTotais {
@@ -213,7 +220,20 @@ export function parseNfeXml(xmlString: string): NfeParsed {
       }
     }
 
+    // IBS/CBS (reforma tributária) — opcional
+    let cstIbsCbs = '', cClassTrib = '', aliqIbs = 0, aliqCbs = 0;
+    const ibsCbs = imposto?.getElementsByTagName('IBSCBS')[0];
+    if (ibsCbs) {
+      cstIbsCbs = getTextContent(ibsCbs, 'CST');
+      cClassTrib = getTextContent(ibsCbs, 'cClassTrib');
+      aliqIbs = getNumber(ibsCbs, 'pIBSUF') + getNumber(ibsCbs, 'pIBSMun');
+      aliqCbs = getNumber(ibsCbs, 'pCBS');
+    }
+    const eanRaw = getTextContent(prod, 'cEAN') || getTextContent(prod, 'cEANTrib');
+    const codigoBarras = /^\d{8,14}$/.test(eanRaw.trim()) ? eanRaw.trim() : '';
+
     itens.push({
+      codigoBarras, cstIbsCbs, cClassTrib, aliqIbs, aliqCbs,
       numero: parseInt(det.getAttribute('nItem') || `${i + 1}`),
       codigoProduto: getTextContent(prod, 'cProd'),
       descricao: getTextContent(prod, 'xProd'),

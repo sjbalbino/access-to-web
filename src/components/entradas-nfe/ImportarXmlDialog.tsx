@@ -126,11 +126,11 @@ export function ImportarXmlDialog({ open, onOpenChange }: Props) {
     return (map[cfop[0]] || cfop[0]) + cfop.slice(1);
   };
 
-  const vincularProdutos = async (nfe: NfeParsed, ufDestOverride?: string | null) => {
+  const vincularProdutos = async (nfe: NfeParsed, ufDestOverride?: string | null, fornecedorId?: string | null) => {
     const ufEmit = nfe.emitente.uf || '';
     const ufDest = (ufDestOverride || nfe.destinatario.uf || '').toUpperCase();
     // Localiza por código do fornecedor ou nome; se não existir, cadastra automaticamente.
-    const { ids, criados } = await resolverOuCriarProdutos(nfe.itens);
+    const { ids, criados } = await resolverOuCriarProdutos(nfe.itens, fornecedorId);
     if (criados) toast.info(`NF-e ${nfe.numero}: ${criados} produto(s) cadastrado(s) automaticamente.`);
     return nfe.itens.map((item, i) => {
       const prod: any = produtos?.find((p: any) => p.id === ids[i]) || (ids[i] ? { id: ids[i] } : null);
@@ -196,7 +196,7 @@ export function ImportarXmlDialog({ open, onOpenChange }: Props) {
         }
         const ufDestInsc = inscricaoDestino?.uf || '';
         setProgresso((p) => (p ? { ...p, etapa: 3 } : p));
-        const itens = await vincularProdutos(nfe, ufDestInsc);
+        const itens = await vincularProdutos(nfe, ufDestInsc, pf.fornecedorId);
         setProgresso((p) => (p ? { ...p, etapa: 4 } : p));
         // Deriva CFOP do cabeçalho a partir do CFOP mais frequente nos itens
         const cfopCounts: Record<string, number> = {};
