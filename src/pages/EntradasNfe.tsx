@@ -141,6 +141,12 @@ export default function EntradasNfe() {
         `)
         .eq('id', entradaId)
         .single();
+      // Bloqueio: só emite contra-nota/devolução de nota já lançada no estoque,
+      // evitando estoque negativo por devolver o que nunca entrou.
+      if (!error && entrada && entrada.status !== 'finalizado') {
+        toast.error('Finalize a entrada (dar entrada no estoque) antes de emitir a ' + (modo === 'devolucao' ? 'devolução.' : 'contra-nota.'));
+        return;
+      }
       if (error || !entrada) {
         toast.error('Erro ao carregar dados da entrada: ' + (error?.message || 'não encontrada'));
         return;
@@ -517,14 +523,16 @@ export default function EntradasNfe() {
                         {(() => {
                           const cnAtiva = !!e.contra_nota?.ativa;
                           const devAtiva = !!e.devolucao_nota?.ativa;
+                          const semEstoque = e.status !== 'finalizado';
+                          const msgEstoque = 'Bloqueado: finalize a entrada no estoque antes de emitir';
                           return (
                             <>
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                disabled={gerandoContraNota || cnAtiva}
+                                disabled={gerandoContraNota || cnAtiva || semEstoque}
                                 onClick={() => cnAtiva ? navigate(`/notas-fiscais/${e.contra_nota.id}`) : handleGerarContraNota(e.id, 'contra')}
-                                title={cnAtiva
+                                title={semEstoque && !cnAtiva ? `${msgEstoque} a contra-nota` : cnAtiva
                                   ? `Contra-nota já emitida (NF-e nº ${e.contra_nota.numero}) — clique no selo para abrir`
                                   : e.contra_nota
                                     ? `Contra-nota anterior nº ${e.contra_nota.numero} foi cancelada. Clique para emitir nova contra-nota.`
@@ -535,9 +543,9 @@ export default function EntradasNfe() {
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                disabled={gerandoContraNota || devAtiva}
+                                disabled={gerandoContraNota || devAtiva || semEstoque}
                                 onClick={() => devAtiva ? navigate(`/notas-fiscais/${e.devolucao_nota.id}`) : setDevolucaoEntradaId(e.id)}
-                                title={devAtiva
+                                title={semEstoque && !devAtiva ? `${msgEstoque} a devolução` : devAtiva
                                   ? `Devolução já emitida (NF-e nº ${e.devolucao_nota.numero})`
                                   : e.devolucao_nota
                                     ? `Devolução anterior nº ${e.devolucao_nota.numero} foi cancelada. Clique para emitir nova devolução.`
