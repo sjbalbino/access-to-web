@@ -94,7 +94,7 @@ export function useRateiosPorPeriodo(filtros: {
           .then(({ data }) => data || []),
         supabase
           .from('contas_pagar_baixas' as any)
-          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, documento, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
+          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, forma_pagamento, documento, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
           .then(({ data }) => data || []),
         supabase
           .from('contas_receber_baixas' as any)

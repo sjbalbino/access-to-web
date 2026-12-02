@@ -10,6 +10,7 @@ import { FileText, Download } from 'lucide-react';
 import { useGranjas } from '@/hooks/useGranjas';
 import { useProdutores } from '@/hooks/useProdutores';
 import { useRateiosPorPeriodo } from '@/hooks/useRateioSocios';
+import { usaCreditoFornecedor } from '@/lib/baixaCreditoFornecedor';
 import {
   gerarDemonstrativoSocioPdf,
   gerarLivroCaixaPdf,
@@ -62,6 +63,7 @@ export default function RelatoriosIR() {
 
     // Baixas de CP (despesa - regime caixa)
     for (const b of data.cpBaixas) {
+      if (usaCreditoFornecedor(b.forma_pagamento)) continue;
       const conta = b.conta;
       if (!conta) continue;
       if (granjaId && conta.granja_id !== granjaId) continue;

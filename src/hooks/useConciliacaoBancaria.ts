@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { usaCreditoFornecedor } from '@/lib/baixaCreditoFornecedor';
 
 export interface ExtratoBancario {
   id: string;
@@ -66,6 +67,11 @@ export function useConciliarTransacao() {
       movimentacaoId: string; 
       tipoMovimentacao: 'pagar_baixa' | 'receber_baixa' | 'lancamento' 
     }) => {
+      if (tipoMovimentacao === 'pagar_baixa') {
+        const { data, error } = await supabase.from('contas_pagar_baixas').select('forma_pagamento').eq('id', movimentacaoId).single();
+        if (error) throw error;
+        if (usaCreditoFornecedor(data.forma_pagamento)) throw new Error('Crédito no fornecedor não possui movimento bancário para conciliar.');
+      }
       // 1. Atualizar a movimentação com o extrato_id e status conciliado
       let table = '';
       if (tipoMovimentacao === 'pagar_baixa') table = 'contas_pagar_baixas';

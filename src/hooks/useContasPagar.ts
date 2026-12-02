@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { prepararBaixaPagar } from '@/lib/baixaCreditoFornecedor';
 
 export interface ContaPagar {
   id: string;
@@ -198,6 +199,7 @@ export interface BaixaContaPagar {
   desconto: number;
   forma_pagamento: string | null;
   conta_bancaria: string | null;
+  conta_bancaria_id?: string | null;
   documento: string | null;
   observacoes: string | null;
   lancamento_financeiro_id: string | null;
@@ -227,10 +229,13 @@ export function useCreateBaixaPagar() {
       if (!input.data_pagamento) {
         throw new Error('Data de pagamento é obrigatória para registrar a baixa.');
       }
-      if (Number(input.valor_pago) <= 0) {
+      if (!Number.isFinite(Number(input.valor_pago)) || Number(input.valor_pago) <= 0) {
         throw new Error('Valor pago deve ser maior que zero.');
       }
-      const { data, error } = await supabase.from('contas_pagar_baixas' as any).insert(input as any).select().single();
+      const { data: conta, error: erroConta } = await supabase.from('contas_pagar').select('entrada_nfe_id').eq('id', input.conta_id).single();
+      if (erroConta) throw erroConta;
+      const payload = prepararBaixaPagar(input, !!conta.entrada_nfe_id);
+      const { data, error } = await supabase.from('contas_pagar_baixas' as any).insert(payload).select().single();
       if (error) throw error;
       return data;
     },
@@ -238,6 +243,7 @@ export function useCreateBaixaPagar() {
       qc.invalidateQueries({ queryKey: ['contas_pagar_baixas', vars.conta_id] });
       qc.invalidateQueries({ queryKey: ['contas_pagar'] });
       toast.success('Baixa registrada!');
+      qc.invalidateQueries({ queryKey: ['rateios_periodo'] });
     },
     onError: (e: any) => toast.error('Erro: ' + e.message),
   });

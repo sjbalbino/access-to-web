@@ -496,6 +496,7 @@ export function ContaFormDialog({ open, onOpenChange, tipo, initial, onSubmit }:
                   onChange={(e) => update('data_pagamento', e.target.value)}
                 />
               </div>
+              {!(tipo === 'pagar' && initial?.entrada_nfe_id) && <>
               <div>
                 <Label>Juros</Label>
                 <CurrencyInput
@@ -517,6 +518,7 @@ export function ContaFormDialog({ open, onOpenChange, tipo, initial, onSubmit }:
                   onChange={(v) => update('desconto', v == null ? '0' : String(v))}
                 />
               </div>
+              </>}
               <div>
                 <Label>Forma de Pagto.</Label>
                 <Select value={form.forma_pagamento} onValueChange={(v) => update('forma_pagamento', v)}>

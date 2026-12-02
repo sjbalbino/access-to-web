@@ -26,6 +26,8 @@ import {
   useDeleteBaixaPagar,
 } from '@/hooks/useContasPagar';
 import { confirmarExclusao } from '@/components/ui/confirm-dialog-provider';
+import { CREDITO_FORNECEDOR, prepararBaixaPagar, usaCreditoFornecedor, validarValorBaixa } from '@/lib/baixaCreditoFornecedor';
+import { toast } from 'sonner';
 
 const formatBR = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -42,6 +44,7 @@ interface Props {
     valor_original: number;
     valor_pago: number;
     data_vencimento: string;
+    entrada_nfe_id?: string | null;
   } | null;
 }
 
@@ -55,6 +58,8 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
   const deletePag = useDeleteBaixaPagar();
 
   const baixas = (tipo === 'receber' ? baixasRec.data : baixasPag.data) || [];
+  const vinculadaEntrada = tipo === 'pagar' && !!conta?.entrada_nfe_id;
+  const exibirAjustesHistorico = !vinculadaEntrada || baixas.some(b => Number(b.juros) !== 0 || Number(b.multa) !== 0 || Number(b.desconto) !== 0);
   const totalPago = baixas.reduce((s, b) => s + Number(b.valor_pago) + Number(b.juros) + Number(b.multa) - Number(b.desconto), 0);
   const saldo = conta ? Number(conta.valor_original) - totalPago : 0;
 
@@ -64,6 +69,8 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
   const [multa, setMulta] = useState('0');
   const [desconto, setDesconto] = useState('0');
   const [formaPagamento, setFormaPagamento] = useState<string | undefined>('pix');
+  const creditoFornecedor = tipo === 'pagar' && usaCreditoFornecedor(formaPagamento);
+  const semAjustes = tipo === 'pagar' && (!!conta?.entrada_nfe_id || creditoFornecedor);
   const [contaBancariaId, setContaBancariaId] = useState<string>('');
   const { data: contasBancarias = [] } = useContasBancarias({ ativo: true });
   const [documento, setDocumento] = useState('');
@@ -82,17 +89,30 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
 
   // Auto-seleciona conta bancária padrão da granja
   useEffect(() => {
-    if (!granjaIdConta || contaBancariaId) return;
+    if (!granjaIdConta || contaBancariaId || creditoFornecedor) return;
     const padrao = contasBancarias.find((c: any) => c.granja_id === granjaIdConta && c.is_padrao_granja);
     if (padrao) setContaBancariaId(padrao.id);
-  }, [granjaIdConta, contasBancarias]);
+  }, [granjaIdConta, contasBancarias, creditoFornecedor, contaBancariaId]);
+
+  // Cada parcela começa com seu próprio saldo, sem reutilizar a baixa anterior.
+  useEffect(() => {
+    if (!open) return;
+    setValorPago('');
+    setJuros('0');
+    setMulta('0');
+    setDesconto('0');
+    setFormaPagamento('pix');
+    setContaBancariaId('');
+    setDocumento('');
+    setObservacoes('');
+  }, [open, conta?.id]);
 
   // Ao abrir o modal com um saldo positivo, sugere o valor total para baixa
   useEffect(() => {
     if (open && saldo > 0 && valorPago === '') {
       setValorPago(saldo.toFixed(2));
     }
-  }, [open, saldo]);
+  }, [open, saldo, valorPago]);
 
   const [proximoRecibo, setProximoRecibo] = useState<string>('');
 
@@ -181,16 +201,17 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
   const handleSalvarBaixa = async () => {
     if (!conta) return;
     const v = parseFloat(valorPago);
-    if (!v || v <= 0) return;
+    if (!Number.isFinite(v) || v <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(v, saldo))) { toast.error('Informe um valor positivo que não ultrapasse o saldo da parcela.'); return; }
+    if (!dataPagamento || (!creditoFornecedor && !contaBancariaId)) return;
     const numeroRecibo = tipo === 'receber' ? (proximoRecibo || null) : null;
     const cbSelecionada = contasBancarias.find((c: any) => c.id === contaBancariaId);
     const payload: any = {
       conta_id: conta.id,
       data_pagamento: dataPagamento,
       valor_pago: v,
-      juros: parseFloat(juros) || 0,
-      multa: parseFloat(multa) || 0,
-      desconto: parseFloat(desconto) || 0,
+      juros: semAjustes ? 0 : parseFloat(juros) || 0,
+      multa: semAjustes ? 0 : parseFloat(multa) || 0,
+      desconto: semAjustes ? 0 : parseFloat(desconto) || 0,
       forma_pagamento: formaPagamento || null,
       conta_bancaria_id: contaBancariaId || null,
       conta_bancaria: cbSelecionada ? cbSelecionada.nome : null,
@@ -207,7 +228,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
         if (reciboData) gerarReciboPDF(reciboData);
       }
     } else {
-      await createPag.mutateAsync(payload);
+      await createPag.mutateAsync(prepararBaixaPagar(payload, !!conta.entrada_nfe_id));
     }
     resetForm();
   };
@@ -238,7 +259,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
 
         {conta && (
           <>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Valor original</div><div className="text-lg font-bold">{formatBR(Number(conta.valor_original))}</div></CardContent></Card>
               <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Total pago</div><div className="text-lg font-bold text-emerald-600">{formatBR(totalPago)}</div></CardContent></Card>
               <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Saldo restante</div><div className={`text-lg font-bold ${saldo > 0.01 ? 'text-amber-600' : 'text-muted-foreground'}`}>{formatBR(Math.max(0, saldo))}</div></CardContent></Card>
@@ -253,16 +274,18 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     {tipo === 'receber' && <TableHead>Recibo</TableHead>}
                     <TableHead>Forma</TableHead>
                     <TableHead className="text-right">Valor</TableHead>
+                    {exibirAjustesHistorico && <>
                     <TableHead className="text-right">Juros</TableHead>
                     <TableHead className="text-right">Multa</TableHead>
                     <TableHead className="text-right">Desc.</TableHead>
+                    </>}
                     <TableHead>Doc.</TableHead>
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {baixas.length === 0 && (
-                    <TableRow><TableCell colSpan={tipo === 'receber' ? 9 : 8} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5 + (tipo === 'receber' ? 1 : 0) + (exibirAjustesHistorico ? 3 : 0)} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
                   )}
                   {baixas.map((b: any) => (
                     <TableRow key={b.id}>
@@ -270,11 +293,13 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       {tipo === 'receber' && (
                         <TableCell className="font-mono text-xs">{b.numero_recibo || '-'}</TableCell>
                       )}
-                      <TableCell>{b.forma_pagamento || '-'}</TableCell>
+                      <TableCell>{usaCreditoFornecedor(b.forma_pagamento) ? 'Crédito no fornecedor' : b.forma_pagamento || '-'}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.valor_pago))}</TableCell>
+                      {exibirAjustesHistorico && <>
                       <TableCell className="text-right">{formatBR(Number(b.juros))}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.multa))}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.desconto))}</TableCell>
+                      </>}
                       <TableCell>{b.documento || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
@@ -319,6 +344,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       onChange={(v) => setValorPago(v == null ? '' : String(v))}
                     />
                   </div>
+                  {!semAjustes && <>
                   <div>
                     <Label>Juros</Label>
                     <CurrencyInput
@@ -340,16 +366,18 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       onChange={(v) => setDesconto(v == null ? '0' : String(v))}
                     />
                   </div>
-                  <div>
+                  </>}
+                  <div className="col-span-2">
                     <Label>Forma de pagamento</Label>
-                    <Select value={formaPagamento} onValueChange={setFormaPagamento}>
+                    <Select value={formaPagamento} onValueChange={(forma) => { setFormaPagamento(forma); if (usaCreditoFornecedor(forma)) setContaBancariaId(''); }}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {FORMAS.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                        {tipo === 'pagar' && <SelectItem value={CREDITO_FORNECEDOR}>Crédito no fornecedor</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
-                  <div>
+                  {!creditoFornecedor && <div>
                     <Label>Conta bancária *</Label>
                     <ComboboxFilter
                       value={contaBancariaId}
@@ -374,7 +402,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       placeholder="Selecione a conta bancária"
                       allLabel="(nenhuma)"
                     />
-                  </div>
+                  </div>}
                   <div>
                     <Label>Documento/Comprovante</Label>
                     <Input value={documento} onChange={(e) => setDocumento(e.target.value)} />
@@ -386,7 +414,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                 </div>
                 <Button 
                   onClick={handleSalvarBaixa} 
-                  disabled={!valorPago || parseFloat(valorPago) <= 0 || !contaBancariaId || createRec.isPending || createPag.isPending}
+                  disabled={!Number.isFinite(parseFloat(valorPago)) || parseFloat(valorPago) <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(parseFloat(valorPago), saldo)) || !dataPagamento || (!creditoFornecedor && !contaBancariaId) || baixasRec.isFetching || baixasPag.isFetching || createRec.isPending || createPag.isPending}
                 >
                   {createRec.isPending || createPag.isPending ? (
                     "Registrando..."
