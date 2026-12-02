@@ -43,6 +43,13 @@
       "when": 1795010289420,
       "tag": "0005_entradas_nfe_cfop_st_combustivel",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796240994407,
+      "tag": "0006_leads_portal_insert_validation",
+      "breakpoints": true
     }
   ]
 }
