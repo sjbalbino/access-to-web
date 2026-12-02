@@ -161,7 +161,9 @@ export default function EntradasNfe() {
         .single();
       // Bloqueio: só emite contra-nota/devolução de nota já lançada no estoque,
       // evitando estoque negativo por devolver o que nunca entrou.
-      if (!error && entrada && entrada.status !== 'finalizado') {
+      // Usa o mesmo status exibido na lista (pendente com nota autorizada = finalizado)
+      const statusLista = (entradas || []).find((x: any) => x.id === entradaId)?.status ?? entrada?.status;
+      if (!error && entrada && statusLista !== 'finalizado') {
         toast.error('Finalize a entrada (dar entrada no estoque) antes de emitir a ' + (modo === 'devolucao' ? 'devolução.' : 'contra-nota.'));
         return;
       }

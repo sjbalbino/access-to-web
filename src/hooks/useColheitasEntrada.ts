@@ -98,15 +98,23 @@ export function useColheitasPendentes(safraId: string | null) {
   });
 }
 
+const idsEnvio = new WeakMap<object, string>();
+
 // Criar entrada de colheita (apenas peso bruto)
 export function useCreateColheitaEntrada() {
   const queryClient = useQueryClient();
   
   return useMutation({
     mutationFn: async (input: ColheitaEntradaInput) => {
+      // Id gerado uma vez por envio: um reenvio após resposta perdida não duplica a carga
+      let id = idsEnvio.get(input);
+      if (!id) { id = crypto.randomUUID(); idsEnvio.set(input, id); }
+      const { data: existente } = await supabase.from("colheitas").select().eq("id", id).maybeSingle();
+      if (existente) return existente;
       const { data, error } = await supabase
         .from("colheitas")
         .insert({
+          id,
           controle_lavoura_id: input.controle_lavoura_id,
           safra_id: input.safra_id,
           data_colheita: input.data_colheita,

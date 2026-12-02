@@ -17,7 +17,6 @@ import { usePaginacao } from '@/hooks/usePaginacao';
 import { TablePagination } from '@/components/ui/table-pagination';
 
 /** Tipos de produto cobertos pelo extrato (insumos do estoque + pecuária). */
-const TIPOS_PRODUTO = ['insumo', 'semente', 'pecuaria'] as const;
 
 type TipoOperacao = 'compra' | 'entrada' | 'devolucao_venda' | 'venda' | 'devolucao_compra' | 'transferencia' | 'aplicacao';
 
@@ -129,7 +128,7 @@ export function ExtratoProdutosDialog({ open, onOpenChange, produtoInicialId }: 
   const { data: produtos = [] } = useQuery({
     queryKey: ['extrato_produtos_lista'], enabled: open, staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('produtos').select('id, nome, codigo, tipo').in('tipo', [...TIPOS_PRODUTO]).order('nome');
+      const { data, error } = await supabase.from('produtos').select('id, nome, codigo, tipo').order('nome');
       if (error) throw error;
       return data ?? [];
     },
