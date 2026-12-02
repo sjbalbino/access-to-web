@@ -281,6 +281,26 @@ export default function EntradasNfe() {
       }
       const totalNota = totals.totalProdutos;
 
+      // Evita rascunhos duplicados: se já existe rascunho do mesmo tipo para esta chave, abre ele
+      const chaveRef = (e.chave_acesso || '').replace(/\D/g, '');
+      if (chaveRef.length === 44) {
+        const { data: refsExist } = await supabase
+          .from('notas_fiscais_referenciadas')
+          .select('nota_fiscal:notas_fiscais(id, status, natureza_operacao)')
+          .eq('chave_nfe', chaveRef);
+        const rascunho = (refsExist || []).map((r: any) => r.nota_fiscal).find((nf: any) => {
+          const n = String(nf?.natureza_operacao || '').toLowerCase();
+          const tipoNf = n.startsWith('contra-nota') ? 'contra' : n.startsWith('devolu') ? 'devolucao' : null;
+          return nf?.status === 'rascunho' && tipoNf === modo;
+        });
+        if (rascunho) {
+          toast.info(`Já existe um rascunho de ${isDevolucao ? 'devolução' : 'contra-nota'} para esta compra. Abrindo-o.`);
+          setDevolucaoEntradaId(null);
+          navigate(`/notas-fiscais/${rascunho.id}`);
+          return;
+        }
+      }
+
       const notaInsert: any = {
         tenant_id: e.granja?.tenant_id || null,
         granja_id: e.granja_id || null,

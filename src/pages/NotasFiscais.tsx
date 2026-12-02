@@ -288,6 +288,17 @@ export default function NotasFiscais() {
         .single();
       if (errNota || !original) throw errNota || new Error("NF-e não encontrada");
 
+      // Evita rascunhos duplicados: rascunho se edita; devolução/contra-nota nasce da entrada
+      if (original.status === "rascunho") {
+        toast.error("Esta nota já é um rascunho. Edite-a em vez de duplicar.");
+        return;
+      }
+      const nat = String(original.natureza_operacao || "").toLowerCase();
+      if (String(original.finalidade) === "4" || nat.startsWith("devolu") || nat.startsWith("contra-nota")) {
+        toast.error("Notas de devolução e contra-nota não podem ser duplicadas. Gere-as pela tela de Entradas de NF-e.");
+        return;
+      }
+
       const { data: itens, error: errItens } = await supabase
         .from("notas_fiscais_itens")
         .select("*")
