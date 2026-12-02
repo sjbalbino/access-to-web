@@ -126,6 +126,23 @@ export default function EntradasNfe() {
   const [gerandoContraNota, setGerandoContraNota] = useState(false);
   const [devolucaoEntradaId, setDevolucaoEntradaId] = useState<string | null>(null);
 
+  // IBS/CBS/IS do cadastro do produto; base = valor do item líquido de desconto
+  const tributosReformaDoProduto = (prod: any, base: number) => {
+    if (!prod) return {};
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const aIbs = Number(prod.aliquota_ibs || 0);
+    const aCbs = Number(prod.aliquota_cbs || 0);
+    const aIs = Number(prod.aliquota_is || 0);
+    return {
+      cst_ibs: prod.cst_ibs || null, cclass_trib_ibs: prod.cclass_trib_ibs || null,
+      base_ibs: prod.cst_ibs ? base : 0, aliq_ibs: aIbs, valor_ibs: prod.cst_ibs ? r2(base * aIbs / 100) : 0,
+      cst_cbs: prod.cst_cbs || null, cclass_trib_cbs: prod.cclass_trib_cbs || null,
+      base_cbs: prod.cst_cbs ? base : 0, aliq_cbs: aCbs, valor_cbs: prod.cst_cbs ? r2(base * aCbs / 100) : 0,
+      cst_is: prod.cst_is || null,
+      base_is: prod.cst_is && aIs ? base : 0, aliq_is: aIs, valor_is: prod.cst_is && aIs ? r2(base * aIs / 100) : 0,
+    };
+  };
+
   const handleGerarContraNota = async (entradaId: string, modo: 'contra' | 'devolucao', opcoes?: DevolucaoCompraOpcoes) => {
     if (gerandoContraNota) return;
     setGerandoContraNota(true);
@@ -138,7 +155,7 @@ export default function EntradasNfe() {
           *,
           fornecedor:fornecedor_id(id, nome, cpf_cnpj, inscricao_estadual, email, logradouro, numero, complemento, bairro, cidade, uf, cep),
           granja:granja_id(id, tenant_id),
-          itens:entradas_nfe_itens(*, produto:produto_id(id, nome, codigo, ncm, cod_fornecedor))
+          itens:entradas_nfe_itens(*, produto:produto_id(id, nome, codigo, ncm, cod_fornecedor, cst_ibs, cst_cbs, cst_is, cclass_trib_ibs, cclass_trib_cbs, aliquota_ibs, aliquota_cbs, aliquota_is))
         `)
         .eq('id', entradaId)
         .single();
@@ -329,6 +346,8 @@ export default function EntradasNfe() {
           cst_pis: it.cst_pis || null, base_pis: Number(it.base_pis || 0), aliq_pis: Number(it.aliq_pis || 0), valor_pis: Number(it.valor_pis || 0),
           cst_cofins: it.cst_cofins || null, base_cofins: Number(it.base_cofins || 0), aliq_cofins: Number(it.aliq_cofins || 0), valor_cofins: Number(it.valor_cofins || 0),
           cst_ipi: it.cst_ipi || null, base_ipi: Number(it.base_ipi || 0), aliq_ipi: Number(it.aliq_ipi || 0), valor_ipi: Number(it.valor_ipi || 0),
+          // Reforma Tributária: herda do cadastro do produto vinculado
+          ...tributosReformaDoProduto(it.produto, Number(it.valor_total || 0) - Number(it.valor_desconto || 0)),
         }));
         const { error: errItens } = await supabase.from('notas_fiscais_itens').insert(itensInsert);
         if (errItens) {
