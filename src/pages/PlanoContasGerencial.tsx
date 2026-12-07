@@ -66,7 +66,8 @@ export default function PlanoContasGerencial() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // Código informado pelo usuário; se vazio, não envia (mantém o atual / padrão do banco)
-    const codigo = formData.codigo?.trim();
+    // Código é gerado automaticamente pelo banco e não é editável
+    const codigo = undefined as string | undefined;
     const payload = { ...formData, codigo: codigo || undefined };
     if (!codigo) delete (payload as { codigo?: string }).codigo;
     if (codigo && contas?.some(c => c.codigo === codigo && c.id !== editingItem?.id)) {
@@ -146,7 +147,7 @@ export default function PlanoContasGerencial() {
                   <DialogContent>
                     <DialogHeader><DialogTitle>{editingItem ? 'Editar' : 'Novo'} Centro de Custo</DialogTitle></DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4">
-                      <div className="space-y-2"><Label>Código da Conta</Label><Input value={formData.codigo ?? ''} onChange={e => setFormData({ ...formData, codigo: e.target.value })} placeholder="Ex.: 3.01" maxLength={20} /></div>
+                      <div className="space-y-2"><Label>Código da Conta</Label><Input value={editingItem ? (formData.codigo ?? '') : ''} placeholder="Gerado automaticamente" disabled readOnly /></div>
                       <div className="space-y-2"><Label>Descrição *</Label><Input value={formData.descricao} onChange={e => setFormData({ ...formData, descricao: e.target.value })} required /></div>
                       <div className="space-y-2">
                         <Label>Tipo *</Label>
