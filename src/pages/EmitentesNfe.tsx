@@ -632,8 +632,13 @@ export default function EmitentesNfe() {
                               ? <Loader2 className="h-4 w-4 animate-spin" />
                               : <ShieldCheck className="h-4 w-4" />}
                           </Button>
-                          <Button variant="ghost" size="icon" title="Enviar certificado A1" aria-label="Enviar certificado A1"
-                            onClick={() => setCertEmitente(emitente)}><KeyRound className="h-4 w-4" /></Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title={emitente.api_provider === "unimake" && emitente.certificado_validade ? "Atualizar certificado A1 na Unimake" : "Enviar certificado A1"}
+                            aria-label={emitente.api_provider === "unimake" && emitente.certificado_validade ? "Atualizar certificado A1 na Unimake" : "Enviar certificado A1"}
+                            onClick={() => setCertEmitente(emitente)}
+                          ><KeyRound className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" title="Editar" onClick={() => handleOpenDialog(emitente)}><Pencil className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" title="Excluir" onClick={() => { setSelectedEmitente(emitente); setIsDeleteDialogOpen(true); }}><Trash2 className="h-4 w-4" /></Button>
                         </div>
@@ -660,6 +665,7 @@ export default function EmitentesNfe() {
           emitenteId={certEmitente?.id ?? null}
           emitenteNome={certEmitente?.inscricao?.nome_fantasia || certEmitente?.inscricao?.produtores?.nome || certEmitente?.inscricao?.nome || "Emitente"}
           providerLabel={API_PROVIDERS.find((p) => p.value === certEmitente?.api_provider)?.label || "Focus NFe"}
+          renovacao={certEmitente?.api_provider === "unimake" && !!certEmitente?.certificado_validade}
         />
 
         {/* Dialog de Criação/Edição */}

@@ -92,6 +92,7 @@ serve(async (req) => {
     }
 
     // 2) Envio ao provedor
+    let operacao: "cadastrado" | "atualizado" | null = null;
     if (em.api_provider === "unimake") {
       // deno-lint-ignore no-explicit-any
       const credRaw = (em as any).emitentes_nfe_credentials;
@@ -108,28 +109,54 @@ serve(async (req) => {
         return json({ success: false, error: (e as Error).message });
       }
       const base = unimakeBaseUrl(em.ambiente);
-      // 2a) Cadastra o certificado (metadados)
-      const add = await fetch(`${base}/api/v1/Certificate/Add`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          certificateType: "A1",
-          cpfcnpj: doc,
-          description: info.titular,
-          expiresOn: info.validade,
-          password: senha,
-          privateKey: certificado,
-        }),
+      // 2a) Localiza o certificado do emitente. Na renovação, atualiza o cadastro
+      // existente em vez de tentar criar outro certificado para o mesmo CPF/CNPJ.
+      const consulta = await fetch(`${base}/api/v1/Certificate/Get?CPFCNPJ=${encodeURIComponent(doc)}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       });
-      if (!add.ok) {
-        return json({ success: false, error: `A Unimake não aceitou o certificado: ${await unimakeErrorMessage(add)}` });
+      if (!consulta.ok && consulta.status !== 204) {
+        return json({ success: false, error: `Não foi possível localizar o certificado atual na Unimake: ${await unimakeErrorMessage(consulta)}` });
       }
-      const addResp = await add.json().catch(() => ({}));
-      const certId = addResp?.id;
-      if (!certId) {
+      const lista = consulta.status === 204 ? [] : await consulta.json().catch(() => []);
+      const certificados = (Array.isArray(lista) ? lista : []) as { id?: number | string; cpfcnpj?: string; expiresOn?: string }[];
+      const existentes = certificados.filter((c) =>
+        (c.id !== undefined && c.id !== null) &&
+        (!c.cpfcnpj || String(c.cpfcnpj).replace(/\D/g, "") === doc)
+      );
+      // Se houver mais de um cadastro, renova o de validade mais recente.
+      const existente = existentes.sort((a, b) =>
+        String(b.expiresOn ?? "").localeCompare(String(a.expiresOn ?? ""))
+      )[0];
+      let certId: number | string | undefined = existente?.id;
+      operacao = certId !== undefined ? "atualizado" : "cadastrado";
+      const dadosCertificado = {
+        certificateType: "A1",
+        cpfcnpj: doc,
+        description: info.titular,
+        expiresOn: info.validade,
+        password: senha,
+        privateKey: certificado,
+      };
+      const salvo = await fetch(certId !== undefined
+        ? `${base}/api/v1/Certificate/Update/${encodeURIComponent(String(certId))}`
+        : `${base}/api/v1/Certificate/Add`, {
+        method: certId !== undefined ? "PUT" : "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(certId !== undefined ? { ...dadosCertificado, id: certId } : dadosCertificado),
+      });
+      if (!salvo.ok) {
+        return json({ success: false, error: certId !== undefined
+          ? `A Unimake não aceitou a atualização do certificado: ${await unimakeErrorMessage(salvo)}`
+          : `A Unimake não aceitou o certificado: ${await unimakeErrorMessage(salvo)}` });
+      }
+      if (certId === undefined) {
+        const addResp = await salvo.json().catch(() => ({}));
+        certId = addResp?.id;
+      }
+      if (certId === undefined || certId === null || certId === "") {
         return json({ success: false, error: "A Unimake cadastrou o certificado, mas não retornou o identificador para o envio do arquivo." });
       }
-      // 2b) Envia o arquivo .pfx (multipart)
+      // 2b) Envia ou substitui o arquivo .pfx (multipart)
       const pfxBytes = Uint8Array.from(atob(certificado), (c) => c.charCodeAt(0));
       const form = new FormData();
       form.append("Filename", new Blob([pfxBytes], { type: "application/x-pkcs12" }), "certificado.pfx");
@@ -197,7 +224,7 @@ serve(async (req) => {
       certificado_validade: info.validade.slice(0, 10),
     }).eq("id", emitente_id);
 
-    return json({ success: true, titular: info.titular, validade: info.validade, documento: info.documento ?? doc });
+    return json({ success: true, titular: info.titular, validade: info.validade, documento: info.documento ?? doc, operacao });
   } catch (e) {
     return json({ success: false, error: `Falha ao enviar o certificado: ${(e as Error).message}` });
   }

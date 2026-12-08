@@ -16,6 +16,7 @@ export interface CertificadoA1DialogProps {
   emitenteId: string | null;
   emitenteNome: string;
   providerLabel: string;
+  renovacao?: boolean;
 }
 
 const lerBase64 = (file: File) =>
@@ -26,7 +27,7 @@ const lerBase64 = (file: File) =>
     r.readAsDataURL(file);
   });
 
-export function CertificadoA1Dialog({ open, onOpenChange, emitenteId, emitenteNome, providerLabel }: CertificadoA1DialogProps) {
+export function CertificadoA1Dialog({ open, onOpenChange, emitenteId, emitenteNome, providerLabel, renovacao = false }: CertificadoA1DialogProps) {
   const qc = useQueryClient();
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [senha, setSenha] = useState("");
@@ -51,12 +52,12 @@ export function CertificadoA1Dialog({ open, onOpenChange, emitenteId, emitenteNo
       const { data, error } = await supabase.functions.invoke("emitente-certificado-upload", {
         body: { emitente_id: emitenteId, certificado_base64, senha },
       });
-      const r = (data ?? {}) as { success?: boolean; error?: string; titular?: string; validade?: string };
+      const r = (data ?? {}) as { success?: boolean; error?: string; titular?: string; validade?: string; operacao?: "cadastrado" | "atualizado" | null };
       if (error || !r.success) {
         setErro(r.error || (await extrairMensagemEdge(error)) || "Não foi possível enviar o certificado.");
         return;
       }
-      toast.success("Certificado enviado ao provedor fiscal", {
+      toast.success(r.operacao === "atualizado" ? "Certificado atualizado na Unimake" : "Certificado enviado ao provedor fiscal", {
         description: `${r.titular} • válido até ${r.validade ? new Date(r.validade).toLocaleDateString("pt-BR") : "—"}`,
       });
       qc.invalidateQueries({ queryKey: ["emitentes_nfe"] });
@@ -74,9 +75,11 @@ export function CertificadoA1Dialog({ open, onOpenChange, emitenteId, emitenteNo
     <Dialog open={open} onOpenChange={fechar}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5" /> Certificado digital A1</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5" /> {renovacao ? "Atualizar certificado digital A1" : "Certificado digital A1"}</DialogTitle>
           <DialogDescription>
-            {emitenteNome} — o certificado será enviado diretamente para a {providerLabel}. O arquivo e a senha não ficam gravados no Sisagro.
+            {emitenteNome} — {renovacao
+              ? "o novo certificado substituirá o atual na Unimake, sem criar um cadastro duplicado."
+              : `o certificado será enviado diretamente para a ${providerLabel}.`} O arquivo e a senha não ficam gravados no Sisagro.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -101,7 +104,7 @@ export function CertificadoA1Dialog({ open, onOpenChange, emitenteId, emitenteNo
         <DialogFooter>
           <Button variant="outline" onClick={() => fechar(false)} disabled={enviando}>Cancelar</Button>
           <Button onClick={enviar} disabled={!arquivo || !senha || enviando}>
-            {enviando && <Loader2 className="h-4 w-4 animate-spin" />} Enviar certificado
+            {enviando && <Loader2 className="h-4 w-4 animate-spin" />} {renovacao ? "Atualizar certificado" : "Enviar certificado"}
           </Button>
         </DialogFooter>
       </DialogContent>
