@@ -9,3 +9,4 @@
 - Unit tests run with Vitest (vitest.config.ts, `bunx vitest run`), files as src/**/*.test.ts, so pure business rules stay covered.
 - Use the shared supplier-credit settlement helper for payable settlements and cash-report classification, so noncash compensation clears the payable without bank associations and entry installments receive no adjustments; preserve historical settlements and accrual allocations.
 - notas_fiscais.remessa_venda_id records the originating sales shipment and is what trg_sync_remessa_status_nfe uses to relink a shipment on authorization; keep it a plain uuid with no foreign key, because a second FK between notas_fiscais and remessas_venda makes every existing PostgREST embed ambiguous.
+- The auth React context object lives in src/contexts/authContextInstance.ts (React-only imports), separate from AuthProvider/useAuth, so hot reloads of AuthContext.tsx never create a second context and blank the preview.
