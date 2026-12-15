@@ -4,6 +4,8 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { desenharCabecalhoBrand, desenharRodapeBrand } from "./pdfBrand";
 import { entregarRelatorio } from "./relatorioViewer";
+import { adicionarVendasDiretasPdf } from "./vendasDiretasPdf";
+import type { VendaDiretaRow } from "./vendasDiretasRelatorio";
 
 const formatCurrency = (value: number | null | undefined): string => {
   if (value === null || value === undefined) return "-";
@@ -713,7 +715,7 @@ export type VendasPdfPageSize = "a4" | "a3" | "letter" | "legal";
 export function gerarRelatorioVendasPdf(
   contratos: RelContratoVenda[],
   filtrosTexto: string,
-  opcoes?: { orientacao?: VendasPdfOrientation; tamanho?: VendasPdfPageSize },
+  opcoes?: { orientacao?: VendasPdfOrientation; tamanho?: VendasPdfPageSize; vendasDiretas?: VendaDiretaRow[]; periodoDiretas?: string },
 ): void {
   const doc = new jsPDF({
     orientation: opcoes?.orientacao ?? "landscape",
@@ -866,6 +868,7 @@ export function gerarRelatorioVendasPdf(
     },
   });
 
+  adicionarVendasDiretasPdf(doc, opcoes?.vendasDiretas || [], opcoes?.periodoDiretas || "Todas as emissões");
   desenharRodapeBrand(doc);
   downloadPdf(doc, "relatorio_vendas.pdf");
 }
@@ -2443,6 +2446,8 @@ export interface ExtratoVendaProducaoData {
   safraNome: string;
   culturaNome: string;
   rows: RelExtratoVendaRow[];
+  vendasDiretas?: VendaDiretaRow[];
+  periodoDiretas?: string;
   orientacao?: VendasPdfOrientation;
   tamanho?: VendasPdfPageSize;
 }
@@ -2623,6 +2628,7 @@ export function gerarExtratoVendaProducaoPdf(data: ExtratoVendaProducaoData): vo
     },
   });
 
+  adicionarVendasDiretasPdf(doc, data.vendasDiretas || [], data.periodoDiretas || "Todas as emissões");
   desenharRodapeBrand(doc);
   downloadPdf(doc, "extrato_venda_producao.pdf");
 }

@@ -7,3 +7,9 @@
 - [x] Expand the shared accounts payable/receivable form horizontally and keep action buttons visible.
 - [x] Reuse the complete original client/supplier form in financial shortcuts.
 - [x] Verify authenticated form opening, full shortcut fields, existing-record editing, required-field validation, and payment layout without changing production data.
+- [x] Incluir vendas diretas autorizadas nos relatórios comerciais, sem duplicar contratos, com PDF e Excel.
+- [x] Testar seleção de vendas diretas e geração dos relatórios.
+
+- [x] Adicionar escolha de safra na NF-e e filtrar vendas diretas pela safra cadastrada; separar notas antigas sem safra.
+
+Verificação: testes de regras aprovados; PDF/Excel exercitados no navegador com vendas simuladas; escolha da safra verificada sem salvar ou emitir NF-e real.

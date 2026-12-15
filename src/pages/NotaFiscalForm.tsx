@@ -42,6 +42,7 @@ import {
 import { ArrowLeft, FileText, AlertCircle, Plus, Pencil, Trash2, Save, Send, Loader2, CheckCircle2, XCircle, Download, Check, ChevronRight, ChevronLeft, Package, Truck, CreditCard, FileEdit, User, Building2, Calculator, Banknote, Link2 } from "lucide-react";
 import { useNotasFiscais, useNotaFiscalItens, NotaFiscalInsert, NotaFiscalItemInsert } from "@/hooks/useNotasFiscais";
 import { useCfops } from "@/hooks/useCfops";
+import { useSafras } from "@/hooks/useSafras";
 import { useEmitentesNfe } from "@/hooks/useEmitentesNfe";
 import { useInscricoesSocio } from "@/hooks/useInscricoesSocio";
 import { useInscricoesCompletas } from "@/hooks/useInscricoesCompletas";
@@ -179,6 +180,7 @@ export default function NotaFiscalForm() {
   const { notasFiscais, createNotaFiscal, updateNotaFiscal, isLoading: isLoadingNotas } = useNotasFiscais();
   const { itens, createItem, updateItem, deleteItem, isLoading: isLoadingItens } = useNotaFiscalItens(id || null);
   const { cfops } = useCfops();
+  const { data: safras = [], isLoading: carregandoSafras, error: erroSafras } = useSafras();
   const { emitentes } = useEmitentesNfe();
   const inscricoesSocioQuery = useInscricoesSocio();
   const inscricoesSocio = inscricoesSocioQuery.data || [];
@@ -241,6 +243,7 @@ export default function NotaFiscalForm() {
   const [formData, setFormData] = useState({
     emitente_id: "",
     granja_id: "",
+    safra_id: "",
     inscricao_produtor_id: "",
     cliente_fornecedor_id: "",
     data_emissao: new Date().toISOString().slice(0, 10),
@@ -366,6 +369,7 @@ export default function NotaFiscalForm() {
       setFormData({
         emitente_id: existingNota.emitente_id || "",
         granja_id: existingNota.granja_id || "",
+        safra_id: existingNota.safra_id || "",
         inscricao_produtor_id: existingNota.inscricao_produtor_id || "",
         cliente_fornecedor_id: existingNota.cliente_fornecedor_id || "",
         data_emissao: existingNota.data_emissao ? existingNota.data_emissao.slice(0, 10) : "",
@@ -678,6 +682,7 @@ export default function NotaFiscalForm() {
       const notaData = {
         emitente_id: emitenteAuto.id,
         granja_id: granjaId,
+        safra_id: cleanUuid(data.safra_id),
         inscricao_produtor_id: data.inscricao_produtor_id,
         natureza_operacao: data.natureza_operacao || "VENDA",
         data_emissao: data.data_emissao || null,
@@ -806,6 +811,7 @@ export default function NotaFiscalForm() {
         ...formData,
         emitente_id: emitenteAuto?.id ?? null,
         granja_id: granjaId,
+        safra_id: cleanUuid(formData.safra_id),
         inscricao_produtor_id: formData.inscricao_produtor_id,
         data_emissao: formData.data_emissao || null,
         cfop_id: cleanUuid(formData.cfop_id),
@@ -1639,6 +1645,23 @@ export default function NotaFiscalForm() {
               disabled={isReadOnly}
             />
           </div>
+        </div>
+        <div className="space-y-2">
+          <Label>Safra da venda</Label>
+          <ComboboxFilter
+            value={formData.safra_id || undefined}
+            onValueChange={(value) => setFormData({ ...formData, safra_id: value || "" })}
+            options={safras.map(safra => ({ value: safra.id, label: safra.nome }))}
+            placeholder={carregandoSafras ? "Carregando safras..." : "Selecione a safra"}
+            searchPlaceholder="Buscar safra da venda..."
+            emptyText="Nenhuma safra encontrada"
+            allLabel="Sem safra"
+            disabled={isReadOnly || carregandoSafras || !!erroSafras}
+          />
+          <p className="text-xs text-muted-foreground">
+            {erroSafras ? "Não foi possível carregar as safras. Reabra a nota para tentar novamente."
+              : "Vincula esta venda ao relatório de produção. Não altera os dados fiscais do XML."}
+          </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="natureza_operacao">Natureza da Operação *</Label>

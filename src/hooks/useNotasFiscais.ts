@@ -7,6 +7,7 @@ export interface NotaFiscal {
   tenant_id: string | null;
   emitente_id: string | null;
   granja_id: string | null;
+  safra_id?: string | null;
   uuid_api: string | null;
   numero: number | null;
   serie: number | null;

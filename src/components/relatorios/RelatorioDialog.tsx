@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { carregarVendasDiretas, lerTodasPaginas, type VendaDiretaRow } from "@/lib/vendasDiretasRelatorio";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -85,6 +87,7 @@ interface Props {
 }
 
 export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
+  const queryClient = useQueryClient();
   const [safraId, setSafraId] = useState("");
   const [inscricaoId, setInscricaoId] = useState("");
   const [operacaoFiltro, setOperacaoFiltro] = useState("");
@@ -107,8 +110,6 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
   const [loading, setLoading] = useState(false);
   const [loadingProdutoresSafra, setLoadingProdutoresSafra] = useState(false);
   const [inscricaoIdsComMovimento, setInscricaoIdsComMovimento] = useState<Set<string>>(new Set());
-  const [compradorIdsComContratos, setCompradorIdsComContratos] = useState<Set<string>>(new Set());
-  const [inscricaoIdsComContratos, setInscricaoIdsComContratos] = useState<Set<string>>(new Set());
   const [previewPayload, setPreviewPayload] = useState<RelatorioPayload | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -211,38 +212,6 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
     return () => {
       ativo = false;
     };
-  }, [tipo, safraId]);
-
-  useEffect(() => {
-    if ((tipo !== "vendas" && tipo !== "extrato_venda_producao") || !safraId) {
-      setCompradorIdsComContratos(new Set());
-      setInscricaoIdsComContratos(new Set());
-      return;
-    }
-    let ativo = true;
-    (async () => {
-      const { data, error } = await supabase
-        .from("contratos_venda")
-        .select("comprador_id, inscricao_produtor_id")
-        .eq("safra_id", safraId);
-      if (!ativo) return;
-      if (error) {
-        setCompradorIdsComContratos(new Set());
-        setInscricaoIdsComContratos(new Set());
-        return;
-      }
-      const ids = new Set<string>();
-      const insc = new Set<string>();
-      (data || []).forEach((r: any) => {
-        if (r.comprador_id) ids.add(r.comprador_id);
-        if (r.inscricao_produtor_id) insc.add(r.inscricao_produtor_id);
-      });
-      setCompradorIdsComContratos(ids);
-      setInscricaoIdsComContratos(insc);
-      setCompradorId((atual) => (atual && ids.has(atual) ? atual : ""));
-      if (tipo === "extrato_venda_producao") setInscricaoId((atual) => (atual && insc.has(atual) ? atual : ""));
-    })();
-    return () => { ativo = false; };
   }, [tipo, safraId]);
 
   const produtoresExtratoOptions = (inscricoes || [])
@@ -1903,16 +1872,33 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
 
 
 
+  // Use the explicitly chosen invoice season. Legacy unassigned invoices
+  // retain their own section and are never attributed by the emission date.
+  const obterVendasDiretas = (): Promise<VendaDiretaRow[]> => {
+    const filtros = { safraId, dataInicial, dataFinal, compradorId,
+      compradorDocumento: clientes?.find(c => c.id === compradorId)?.cpf_cnpj,
+      inscricaoId: tipo === "extrato_venda_producao" ? inscricaoId : "" };
+    return queryClient.fetchQuery({ queryKey: ["vendas-diretas-relatorio", filtros],
+      queryFn: () => carregarVendasDiretas(filtros), staleTime: 0 });
+  };
+  const periodoVendasDiretas = () => `${dataInicial ? fmtD(dataInicial) : "Sem limite inicial"} a ${dataFinal ? fmtD(dataFinal) : "Sem limite final"}`;
+  const planilhaVendasDiretas = (rows: VendaDiretaRow[]): RelatorioSheet => ({
+    name: "Vendas sem contrato",
+    header: ["Vínculo da safra", "NF-e/Série", "Data", "Vendedor / IE", "Comprador", "Produto", "Quantidade", "Unidade", "Peso (kg)", "Valor produtos (R$)"],
+    rows: rows.map(r => [r.safra_id ? "Safra selecionada" : "Safra não informada", r.numero, r.data, r.vendedor, r.comprador, r.produto, r.quantidade, r.unidade, r.kg, r.valor]),
+  });
+
   const gerarVendas = async () => {
     if (!safraId) { toast({ title: "Filtro obrigatório", description: "Selecione a safra.", variant: "destructive" }); return; }
     let query = supabase.from("contratos_venda").select(`id, numero, data_contrato, quantidade_kg, preco_kg, valor_total, comprador_id, comprador:clientes_fornecedores(nome, nome_fantasia, cpf_cnpj), produto:produtos(nome)`).eq("safra_id", safraId);
     if (compradorId) query = query.eq("comprador_id", compradorId);
     if (dataInicial) query = query.gte("data_contrato", dataInicial);
     if (dataFinal) query = query.lte("data_contrato", dataFinal);
-    const { data: contratos } = await query.order("numero");
-    if (!contratos || contratos.length === 0) { toast({ title: "Sem dados", description: "Nenhum contrato encontrado." }); return; }
-    const mapped: RelContratoVenda[] = await Promise.all(contratos.map(async (c: any) => {
-      const { data: remessas } = await supabase.from("remessas_venda").select("kg_remessa").eq("contrato_venda_id", c.id || "").neq("status", "cancelada");
+    const contratos = await lerTodasPaginas(offset => query.order("numero").order("id").range(offset, offset + 499));
+    const vendasDiretas = await obterVendasDiretas();
+    if (!contratos?.length && !vendasDiretas.length) { toast({ title: "Sem dados", description: "Nenhum contrato ou venda direta encontrado." }); return; }
+    const mapped: RelContratoVenda[] = await Promise.all((contratos || []).map(async (c: any) => {
+      const remessas = await lerTodasPaginas(offset => supabase.from("remessas_venda").select("id, kg_remessa").eq("contrato_venda_id", c.id || "").neq("status", "cancelada").order("id").range(offset, offset + 499));
       const total_carregado_kg = remessas?.reduce((s, r) => s + (Number(r.kg_remessa) || 0), 0) || 0;
       return { numero: c.numero, data_contrato: c.data_contrato, comprador_id: c.comprador_id ?? null, comprador_nome: c.comprador?.nome_fantasia ? `${c.comprador.nome} (${c.comprador.nome_fantasia})` : c.comprador?.nome || null, comprador_cpf_cnpj: c.comprador?.cpf_cnpj || null, produto_nome: c.produto?.nome || null, quantidade_kg: c.quantidade_kg, preco_kg: c.preco_kg, valor_total: c.valor_total, total_carregado_kg, saldo_kg: (c.quantidade_kg || 0) - total_carregado_kg };
     }));
@@ -1922,8 +1908,8 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
       name: "Vendas",
       header: ["Nº", "Data", "Comprador", "Produto", "Qtd (kg)", "Preço/kg", "Valor Total", "Carregado (kg)", "Saldo (kg)"],
       rows: mapped.map(m => [m.numero ?? "", m.data_contrato ?? "", m.comprador_nome ?? "", m.produto_nome ?? "", m.quantidade_kg ?? 0, m.preco_kg ?? 0, m.valor_total ?? 0, m.total_carregado_kg ?? 0, m.saldo_kg ?? 0]),
-    }]);
-    gerarRelatorioVendasPdf(mapped, `Safra: ${safra?.nome || "-"}`, { orientacao: vendasOrientacao, tamanho: vendasTamanho });
+    }, planilhaVendasDiretas(vendasDiretas)]);
+    gerarRelatorioVendasPdf(mapped, `Safra: ${safra?.nome || "-"}`, { orientacao: vendasOrientacao, tamanho: vendasTamanho, vendasDiretas, periodoDiretas: periodoVendasDiretas() });
   };
 
   /**
@@ -1952,23 +1938,26 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
     if (dataInicial) query = query.gte("data_contrato", dataInicial);
     if (dataFinal) query = query.lte("data_contrato", dataFinal);
 
-    const { data: contratos, error } = await query.order("data_contrato");
-    if (error) throw error;
-    if (!contratos || contratos.length === 0) { toast({ title: "Sem dados", description: "Nenhum contrato encontrado." }); return; }
+    const contratos = await lerTodasPaginas(offset => query.order("data_contrato").order("id").range(offset, offset + 499));
+    const vendasDiretas = await obterVendasDiretas();
+    if (!contratos?.length && !vendasDiretas.length) { toast({ title: "Sem dados", description: "Nenhum contrato ou venda direta encontrado." }); return; }
 
-    // Remessas (não canceladas) por contrato
-    const { data: remessas } = await supabase
-      .from("remessas_venda")
-      .select("contrato_venda_id, kg_remessa")
-      .in("contrato_venda_id", contratos.map((c: any) => c.id))
-      .neq("status", "cancelada");
+    // Paginate shipment batches as well as invoices; never silently cap totals.
+    const remessas: { contrato_venda_id: string; kg_remessa: number | null }[] = [];
+    for (let start = 0; start < contratos.length; start += 100) {
+      const lote = await lerTodasPaginas(offset => supabase.from("remessas_venda")
+        .select("id, contrato_venda_id, kg_remessa")
+        .in("contrato_venda_id", contratos.slice(start, start + 100).map(c => c.id))
+        .neq("status", "cancelada").order("id").range(offset, offset + 499));
+      remessas.push(...lote);
+    }
     const remessaPorContrato: Record<string, number> = {};
     (remessas || []).forEach((r: any) => {
       if (!r.contrato_venda_id) return;
       remessaPorContrato[r.contrato_venda_id] = (remessaPorContrato[r.contrato_venda_id] || 0) + (Number(r.kg_remessa) || 0);
     });
 
-    const rows: RelExtratoVendaRow[] = contratos.map((c: any) => {
+    const rows: RelExtratoVendaRow[] = (contratos || []).map((c: any) => {
       const insc = c.inscricao_produtor;
       const vendedorLabel = insc
         ? `${(insc.produtores?.nome || "SEM NOME").toUpperCase()}${insc.nome_fantasia ? ` - ${insc.nome_fantasia}` : ""} - IE: ${insc.inscricao_estadual || "-"}`
@@ -2003,12 +1992,14 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
         r.vendedor_label, r.comprador_label, r.tipo_label, r.data_contrato ?? "", r.numero ?? "", r.produto_nome ?? "",
         Math.round(r.quantidade_kg / 60), r.preco_kg, r.quantidade_kg, r.valor_total, r.remessa_kg, r.saldo_kg,
       ]),
-    }]);
+    }, planilhaVendasDiretas(vendasDiretas)]);
 
     gerarExtratoVendaProducaoPdf({
       safraNome,
       culturaNome,
       rows,
+      vendasDiretas,
+      periodoDiretas: periodoVendasDiretas(),
       orientacao: vendasOrientacao,
       tamanho: vendasTamanho,
     });
@@ -2309,6 +2300,12 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
         </DialogHeader>
 
         <div className="space-y-4 min-w-0">
+          {(tipo === "vendas" || tipo === "extrato_venda_producao") && (
+            <p className="text-sm text-muted-foreground">
+              Inclui vendas sem contrato vinculadas à safra escolhida na nota fiscal.
+              Notas antigas sem safra aparecem em seção separada, pelo período de emissão.
+            </p>
+          )}
           {/* Safra */}
           {needsSafra && (
             <div>
@@ -2537,14 +2534,13 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
                 value={inscricaoId}
                 onValueChange={setInscricaoId}
                 options={(inscricoes || [])
-                  .filter(i => !safraId || inscricaoIdsComContratos.has(i.id))
                   .map(i => ({
                     value: i.id,
                     label: `${i.produtores?.nome || "Sem nome"} - IE: ${i.inscricao_estadual || "-"}`,
                   }))}
                 placeholder="Todos os vendedores"
                 searchPlaceholder="Buscar vendedor..."
-                emptyText="Nenhum vendedor com contratos."
+                emptyText="Nenhum vendedor encontrado."
                 allLabel="Todos"
                 popoverWidth="w-[400px]"
               />
@@ -2558,7 +2554,7 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
               <ComboboxFilter
                 value={compradorId}
                 onValueChange={setCompradorId}
-                options={compradores.filter(c => !safraId || compradorIdsComContratos.has(c.id)).map(c => ({ value: c.id, label: c.nome + (c.nome_fantasia ? ` (${c.nome_fantasia})` : '') }))}
+                options={compradores.map(c => ({ value: c.id, label: c.nome + (c.nome_fantasia ? ` (${c.nome_fantasia})` : '') }))}
                 searchPlaceholder="Buscar comprador..."
                 emptyText="Nenhum comprador encontrado."
                 popoverWidth="w-[350px]"

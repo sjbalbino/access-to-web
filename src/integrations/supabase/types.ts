@@ -3829,6 +3829,7 @@ export type Database = {
           produtor_id: string | null
           protocolo: string | null
           remessa_venda_id: string | null
+          safra_id: string | null
           serie: number | null
           status: string | null
           tenant_id: string | null
@@ -3938,6 +3939,7 @@ export type Database = {
           produtor_id?: string | null
           protocolo?: string | null
           remessa_venda_id?: string | null
+          safra_id?: string | null
           serie?: number | null
           status?: string | null
           tenant_id?: string | null
@@ -4046,6 +4048,7 @@ export type Database = {
           produtor_id?: string | null
           protocolo?: string | null
           remessa_venda_id?: string | null
+          safra_id?: string | null
           serie?: number | null
           status?: string | null
           tenant_id?: string | null
@@ -4153,6 +4156,13 @@ export type Database = {
             columns: ["produtor_id"]
             isOneToOne: false
             referencedRelation: "produtores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notas_fiscais_safra_id_fkey"
+            columns: ["safra_id"]
+            isOneToOne: false
+            referencedRelation: "safras"
             referencedColumns: ["id"]
           },
           {
