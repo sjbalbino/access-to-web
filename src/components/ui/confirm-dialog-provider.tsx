@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ConfirmContext } from './confirm-dialog-context';
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-delete-dialog';
 
 export interface ConfirmOptions {
@@ -12,9 +13,8 @@ export interface ConfirmOptions {
   cancelText?: string;
 }
 
-type ConfirmFn = (options?: ConfirmOptions | string) => Promise<boolean>;
+export type ConfirmFn = (options?: ConfirmOptions | string) => Promise<boolean>;
 
-const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 const DEFAULTS: Required<ConfirmOptions> = {
   title: 'Confirmar Exclusão',

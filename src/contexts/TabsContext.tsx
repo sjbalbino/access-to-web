@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
+import { useContext, useState, useCallback, useEffect, ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRouteInfo } from "@/lib/routeMap";
 import { LucideIcon } from "lucide-react";
+import { TabsContext } from "./tabsContextInstance";
 
 export interface TabItem {
   path: string;
@@ -10,15 +11,13 @@ export interface TabItem {
   color: string;
 }
 
-interface TabsContextType {
+export interface TabsContextType {
   tabs: TabItem[];
   activeTab: string;
   openTab: (path: string) => void;
   closeTab: (path: string) => void;
   setActiveTab: (path: string) => void;
 }
-
-const TabsContext = createContext<TabsContextType | null>(null);
 
 const STORAGE_KEY = "agrogestao-tabs";
 
