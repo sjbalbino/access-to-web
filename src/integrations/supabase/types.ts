@@ -3828,6 +3828,7 @@ export type Database = {
           operacao: number | null
           produtor_id: string | null
           protocolo: string | null
+          remessa_venda_id: string | null
           serie: number | null
           status: string | null
           tenant_id: string | null
@@ -3936,6 +3937,7 @@ export type Database = {
           operacao?: number | null
           produtor_id?: string | null
           protocolo?: string | null
+          remessa_venda_id?: string | null
           serie?: number | null
           status?: string | null
           tenant_id?: string | null
@@ -4043,6 +4045,7 @@ export type Database = {
           operacao?: number | null
           produtor_id?: string | null
           protocolo?: string | null
+          remessa_venda_id?: string | null
           serie?: number | null
           status?: string | null
           tenant_id?: string | null

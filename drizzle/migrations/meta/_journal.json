@@ -64,6 +64,20 @@
       "when": 1796651131645,
       "tag": "0008_plano_contas_codigo_automatico",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797339431671,
+      "tag": "0009_nota_fiscal_remessa_origem",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797339485188,
+      "tag": "0010_nota_fiscal_remessa_origem_sem_vinculo",
+      "breakpoints": true
     }
   ]
 }

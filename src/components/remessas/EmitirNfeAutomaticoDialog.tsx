@@ -178,6 +178,42 @@ export function EmitirNfeAutomaticoDialog({
         transportadora = transp;
       }
 
+      // Antes de gerar outra nota: se uma tentativa anterior desta remessa já foi
+      // autorizada pela SEFAZ (retorno lento/timeout), religar em vez de emitir de novo.
+      const { data: remessaAtual } = await supabase
+        .from("remessas_venda")
+        .select("nota_fiscal_tentativa_id")
+        .eq("id", remessa.id)
+        .maybeSingle();
+      const filtroOrigem = remessaAtual?.nota_fiscal_tentativa_id
+        ? `remessa_venda_id.eq.${remessa.id},id.eq.${remessaAtual.nota_fiscal_tentativa_id}`
+        : `remessa_venda_id.eq.${remessa.id}`;
+      const { data: notaJaAutorizada } = await supabase
+        .from("notas_fiscais")
+        .select("id, numero")
+        .or(filtroOrigem)
+        .in("status", ["autorizada", "autorizado"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (notaJaAutorizada) {
+        await updateRemessa.mutateAsync({
+          id: remessa.id,
+          nota_fiscal_id: notaJaAutorizada.id,
+          status: "carregado_nfe",
+        });
+        setStatus({
+          step: "success",
+          message: "NFe já autorizada para esta remessa",
+          progress: 100,
+          details: `A NF-e nº ${notaJaAutorizada.numero ?? ""} já havia sido autorizada. A remessa foi vinculada a ela.`,
+          notaFiscalId: notaJaAutorizada.id,
+        });
+        toast.success("Esta remessa já tinha NF-e autorizada. Vínculo atualizado.");
+        onSuccess();
+        return;
+      }
+
       setStatus({ step: "creating_nfe", message: "Verificando numeração...", progress: 25 });
 
       // 2. Buscar próximo número de NFe disponível para o emitente/série
@@ -261,6 +297,8 @@ export function EmitirNfeAutomaticoDialog({
 
       const notaFiscalData = {
         emitente_id: emitente.id,
+        // Remessa de origem: o banco usa para religar a remessa quando a SEFAZ autoriza
+        remessa_venda_id: remessa.id,
         granja_id: inscricao.granja_id,
         inscricao_produtor_id: contrato.inscricao_produtor_id,
         cliente_fornecedor_id: contrato.comprador_id,
