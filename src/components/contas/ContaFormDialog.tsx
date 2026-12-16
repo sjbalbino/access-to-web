@@ -501,6 +501,7 @@ export function ContaFormDialog({ open, onOpenChange, tipo, initial, onSubmit }:
                 <CurrencyInput
                   value={form.juros === '' || form.juros == null ? null : Number(form.juros)}
                   onChange={(v) => update('juros', v == null ? '0' : String(v))}
+                  className="h-11 text-base"
                 />
               </div>
               <div>
@@ -508,6 +509,7 @@ export function ContaFormDialog({ open, onOpenChange, tipo, initial, onSubmit }:
                 <CurrencyInput
                   value={form.multa === '' || form.multa == null ? null : Number(form.multa)}
                   onChange={(v) => update('multa', v == null ? '0' : String(v))}
+                  className="h-11 text-base"
                 />
               </div>
               <div>
@@ -515,6 +517,7 @@ export function ContaFormDialog({ open, onOpenChange, tipo, initial, onSubmit }:
                 <CurrencyInput
                   value={form.desconto === '' || form.desconto == null ? null : Number(form.desconto)}
                   onChange={(v) => update('desconto', v == null ? '0' : String(v))}
+                  className="h-11 text-base"
                 />
               </div>
               <div>

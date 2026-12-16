@@ -255,7 +255,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-[95vw] w-full lg:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Baixas — {tipo === 'receber' ? 'Conta a Receber' : 'Conta a Pagar'}
@@ -335,16 +335,17 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     </span>
                   )}
                 </h4>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <Label>Data pagamento</Label>
-                    <Input type="date" value={dataPagamento} onChange={(e) => setDataPagamento(e.target.value)} />
+                    <Input type="date" className="h-11" value={dataPagamento} onChange={(e) => setDataPagamento(e.target.value)} />
                   </div>
                   <div>
                     <Label>Valor *</Label>
                     <CurrencyInput
                       value={valorPago === '' ? null : Number(valorPago)}
                       onChange={(v) => setValorPago(v == null ? '' : String(v))}
+                      className="h-11 text-base font-semibold"
                     />
                   </div>
                   {!semAjustes && <>
@@ -353,6 +354,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     <CurrencyInput
                       value={juros === '' ? null : Number(juros)}
                       onChange={(v) => setJuros(v == null ? '0' : String(v))}
+                      className="h-11 text-base"
                     />
                   </div>
                   <div>
@@ -360,6 +362,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     <CurrencyInput
                       value={multa === '' ? null : Number(multa)}
                       onChange={(v) => setMulta(v == null ? '0' : String(v))}
+                      className="h-11 text-base"
                     />
                   </div>
                   <div>
@@ -367,6 +370,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     <CurrencyInput
                       value={desconto === '' ? null : Number(desconto)}
                       onChange={(v) => setDesconto(v == null ? '0' : String(v))}
+                      className="h-11 text-base"
                     />
                   </div>
                   </>}

@@ -9,11 +9,12 @@ import { ComboboxFilter } from '@/components/ui/combobox-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, CheckCheck, X, Check } from 'lucide-react';
+import { Pencil, CheckCheck, X, Check, Calculator } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useContasBancarias } from '@/hooks/useContasBancarias';
 import { useBaixarLotePagar, useUpdateContaPagar } from '@/hooks/useContasPagar';
 import { ContaFormDialog } from './ContaFormDialog';
+import { ValoresBaixaDialog } from './ValoresBaixaDialog';
 import { CREDITO_FORNECEDOR, usaCreditoFornecedor } from '@/lib/baixaCreditoFornecedor';
 import { toast } from 'sonner';
 
@@ -49,6 +50,8 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   const [editando, setEditando] = useState<any>(null);
   const [openForm, setOpenForm] = useState(false);
   const [baixandoId, setBaixandoId] = useState<string | null>(null);
+  // Conta aberta na janela ampla de digitação dos valores
+  const [editandoValores, setEditandoValores] = useState<any>(null);
 
   const creditoFornecedor = usaCreditoFornecedor(formaPagamento);
 
@@ -217,7 +220,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto">
+        <DialogContent className="max-w-[95vw] w-full xl:max-w-7xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               Contas a pagar de {tituloData}
@@ -233,15 +236,15 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   <TableHead className="w-10">
                     <Checkbox checked={todasMarcadas} onCheckedChange={toggleTodas} aria-label="Marcar todas" />
                   </TableHead>
-                  <TableHead>Fornecedor</TableHead>
-                  <TableHead>Doc./Parc.</TableHead>
-                  <TableHead className="text-right">Saldo</TableHead>
-                  <TableHead className="w-32">Valor a pagar</TableHead>
-                  <TableHead className="w-28">Juros</TableHead>
-                  <TableHead className="w-28">Multa</TableHead>
-                  <TableHead className="w-28">Desconto</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="w-40 text-right">Ações</TableHead>
+                  <TableHead className="min-w-[140px]">Fornecedor</TableHead>
+                  <TableHead className="min-w-[90px]">Doc./Parc.</TableHead>
+                  <TableHead className="text-right min-w-[110px]">Saldo</TableHead>
+                  <TableHead className="min-w-[170px]">Valor a pagar</TableHead>
+                  <TableHead className="min-w-[150px]">Juros</TableHead>
+                  <TableHead className="min-w-[150px]">Multa</TableHead>
+                  <TableHead className="min-w-[150px]">Desconto</TableHead>
+                  <TableHead className="text-right min-w-[110px]">Total</TableHead>
+                  <TableHead className="min-w-[190px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -276,7 +279,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                           value={l.valor === '' ? null : Number(l.valor)}
                           onChange={(v) => setLinha(c.id, { valor: v == null ? '' : String(v) })}
                           disabled={!l.sel}
-                          className="h-9"
+                          className="h-11 min-w-[150px] text-sm font-semibold"
                         />
                       </TableCell>
                       <TableCell>
@@ -284,7 +287,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                           value={l.juros === '' ? null : Number(l.juros)}
                           onChange={(v) => setLinha(c.id, { juros: v == null ? '0' : String(v) })}
                           disabled={!l.sel || creditoFornecedor}
-                          className="h-9"
+                          className="h-11 min-w-[130px] text-sm"
                         />
                       </TableCell>
                       <TableCell>
@@ -292,7 +295,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                           value={l.multa === '' ? null : Number(l.multa)}
                           onChange={(v) => setLinha(c.id, { multa: v == null ? '0' : String(v) })}
                           disabled={!l.sel || creditoFornecedor}
-                          className="h-9"
+                          className="h-11 min-w-[130px] text-sm"
                         />
                       </TableCell>
                       <TableCell>
@@ -300,7 +303,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                           value={l.desconto === '' ? null : Number(l.desconto)}
                           onChange={(v) => setLinha(c.id, { desconto: v == null ? '0' : String(v) })}
                           disabled={!l.sel || creditoFornecedor}
-                          className="h-9"
+                          className="h-11 min-w-[130px] text-sm"
                         />
                       </TableCell>
                       <TableCell className={`text-right font-semibold ${excede ? 'text-destructive' : 'text-emerald-600'}`}>
@@ -308,6 +311,14 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Digitar valores em janela ampla"
+                            onClick={() => setEditandoValores(c)}
+                          >
+                            <Calculator className="h-4 w-4" />
+                          </Button>
                           <Button
                             size="icon"
                             variant="ghost"
@@ -389,6 +400,8 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
               <p className="text-xs text-muted-foreground">
                 Use o botão <strong>Baixar</strong> na linha para quitar uma conta sozinha (com os juros, multa e desconto
                 informados nela) ou deixe as contas marcadas e use <strong>Baixar N conta(s)</strong> para quitar todas de uma vez.
+                Prefere digitar com calma? Clique no ícone de <strong>calculadora</strong> da linha para abrir a janela ampla
+                de valores (valor a pagar, juros, multa e desconto).
               </p>
             </div>
           )}
@@ -415,6 +428,21 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
         initial={editando}
         onSubmit={handleSalvarEdicao}
       />
+
+      {editandoValores && (
+        <ValoresBaixaDialog
+          open={!!editandoValores}
+          onOpenChange={(v) => { if (!v) setEditandoValores(null); }}
+          titulo={editandoValores.fornecedor?.nome || editandoValores.documento || 'Conta a pagar'}
+          subtitulo={[editandoValores.documento, editandoValores.parcela ? `parcela ${editandoValores.parcela}` : null]
+            .filter(Boolean)
+            .join(' · ')}
+          saldo={saldoDe(editandoValores)}
+          valores={linhaDe(editandoValores)}
+          bloquearAjustes={creditoFornecedor}
+          onConfirm={(v) => setLinha(editandoValores.id, v)}
+        />
+      )}
     </>
   );
 }
