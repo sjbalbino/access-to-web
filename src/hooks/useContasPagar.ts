@@ -265,6 +265,80 @@ export function useDeleteBaixaPagar() {
   });
 }
 
+export interface BaixaLoteItem {
+  conta_id: string;
+  valor_pago: number;
+  juros: number;
+  multa: number;
+  desconto: number;
+}
+
+export interface BaixaLoteInput {
+  itens: BaixaLoteItem[];
+  data_pagamento: string;
+  forma_pagamento?: string | null;
+  conta_bancaria_id?: string | null;
+  conta_bancaria?: string | null;
+  documento?: string | null;
+  observacoes?: string | null;
+}
+
+/**
+ * Registra várias baixas de contas a pagar de uma só vez (usado pelo calendário
+ * de vencimentos). Cada item pode ter valor/juros/multa/desconto próprios.
+ */
+export function useBaixarLotePagar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: BaixaLoteInput) => {
+      const itens = (input.itens || []).filter((i) => Number(i.valor_pago) > 0);
+      if (itens.length === 0) throw new Error('Selecione ao menos uma conta com valor para baixar.');
+      if (!input.data_pagamento) throw new Error('Informe a data de pagamento.');
+
+      const ids = itens.map((i) => i.conta_id);
+      const { data: contas, error: erroContas } = await supabase
+        .from('contas_pagar' as any)
+        .select('id, entrada_nfe_id')
+        .in('id', ids);
+      if (erroContas) throw erroContas;
+      const mapaEntrada = new Map<string, boolean>(
+        ((contas || []) as any[]).map((c) => [c.id, !!c.entrada_nfe_id])
+      );
+
+      const payloads = itens.map((i) =>
+        prepararBaixaPagar(
+          {
+            conta_id: i.conta_id,
+            data_pagamento: input.data_pagamento,
+            valor_pago: Number(i.valor_pago),
+            juros: Number(i.juros) || 0,
+            multa: Number(i.multa) || 0,
+            desconto: Number(i.desconto) || 0,
+            forma_pagamento: input.forma_pagamento || null,
+            conta_bancaria_id: input.conta_bancaria_id || null,
+            conta_bancaria: input.conta_bancaria || null,
+            documento: input.documento || null,
+            observacoes: input.observacoes || null,
+            lancamento_financeiro_id: null,
+          },
+          mapaEntrada.get(i.conta_id) || false
+        )
+      );
+
+      const { error } = await supabase.from('contas_pagar_baixas' as any).insert(payloads as any);
+      if (error) throw error;
+      return payloads.length;
+    },
+    onSuccess: (qtd) => {
+      qc.invalidateQueries({ queryKey: ['contas_pagar'] });
+      qc.invalidateQueries({ queryKey: ['contas_pagar_baixas'] });
+      qc.invalidateQueries({ queryKey: ['rateios_periodo'] });
+      toast.success(`${qtd} baixa(s) registrada(s)!`);
+    },
+    onError: (e: any) => toast.error('Erro ao baixar: ' + e.message),
+  });
+}
+
 export interface GerarParcelasInput {
   entrada_nfe_id?: string | null;
   compra_cereais_id?: string | null;

@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Pencil, Trash2, DollarSign, ListOrdered } from 'lucide-react';
+import { Plus, Pencil, Trash2, DollarSign, ListOrdered, CalendarDays, List } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGranjas } from '@/hooks/useGranjas';
@@ -28,6 +28,8 @@ import { GerarParcelasDialog } from '@/components/contas/GerarParcelasDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-delete-dialog';
+import { CalendarioContasPagar } from '@/components/contas/CalendarioContasPagar';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 const formatBR = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -69,6 +71,16 @@ export default function ContasPagar() {
     vencimentoAte: vencAte || undefined,
     busca: busca || undefined,
   });
+
+  // Consulta própria do calendário: todos os títulos em aberto (sem filtro de
+  // status/período), respeitando granja, fornecedor e busca da tela.
+  const { data: contasCalendario, isLoading: loadingCalendario } = useContasPagar({
+    granjaId: filtroGranja,
+    fornecedorId: filtroFornec,
+    busca: busca || undefined,
+  });
+
+  const [aba, setAba] = useState<'calendario' | 'lista'>('calendario');
 
   const create = useCreateContaPagar();
   const update = useUpdateContaPagar();
@@ -193,6 +205,22 @@ export default function ContasPagar() {
         )}
       </div>
 
+      <Tabs value={aba} onValueChange={(v) => setAba(v as 'calendario' | 'lista')} className="mb-3">
+        <TabsList>
+          <TabsTrigger value="calendario" className="gap-2">
+            <CalendarDays className="h-4 w-4" /> Calendário
+          </TabsTrigger>
+          <TabsTrigger value="lista" className="gap-2">
+            <List className="h-4 w-4" /> Lista
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {aba === 'calendario' && (
+        <CalendarioContasPagar contas={contasCalendario || []} isLoading={loadingCalendario} />
+      )}
+
+      {aba === 'lista' && (
       <Card>
         <CardContent className="pt-4">
           {isLoading ? <Skeleton className="h-40" /> : (
@@ -263,6 +291,7 @@ export default function ContasPagar() {
           )}
         </CardContent>
       </Card>
+      )}
 
       <ContaFormDialog
         open={openForm}
