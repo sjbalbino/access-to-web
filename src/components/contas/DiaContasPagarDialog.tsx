@@ -53,7 +53,11 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
 
   const saldoDe = (c: any) => Math.max(0, Number(c.valor_original) - Number(c.valor_pago));
 
-  // Reinicializa as linhas sempre que o dia muda
+  // Assinatura estável das contas do dia (ids) — reinicializa as linhas quando
+  // o dia muda ou quando entram/saem títulos, sem apagar o que o usuário digitou
+  // em uma simples revalidação em segundo plano.
+  const assinatura = contas.map((c: any) => c.id).join('|');
+
   useEffect(() => {
     if (!open) return;
     const novo: Record<string, Linha> = {};
@@ -70,10 +74,13 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
     setDataPagamento(data || new Date().toISOString().slice(0, 10));
     setFormaPagamento('pix');
     setDocumento('');
-    // Depende só do dia/quantidade para não apagar o que o usuário digitou
-    // quando a consulta é revalidada em segundo plano.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, data, contas.length]);
+  }, [open, data, assinatura]);
+
+  // Linha sempre disponível (mesmo antes do efeito rodar), para o dia abrir
+  // com todas as contas listadas e prontas para baixar.
+  const linhaDe = (c: any): Linha =>
+    linhas[c.id] || { sel: true, valor: saldoDe(c).toFixed(2), juros: '0', multa: '0', desconto: '0' };
 
   // Conta bancária padrão da granja da primeira conta do dia
   useEffect(() => {
@@ -90,8 +97,8 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   const totalDe = (l: Linha) =>
     (parseFloat(l.valor) || 0) + (parseFloat(l.juros) || 0) + (parseFloat(l.multa) || 0) - (parseFloat(l.desconto) || 0);
 
-  const selecionadas = contas.filter((c: any) => linhas[c.id]?.sel);
-  const totalSelecionado = selecionadas.reduce((s: number, c: any) => s + totalDe(linhas[c.id]), 0);
+  const selecionadas = contas.filter((c: any) => linhaDe(c).sel);
+  const totalSelecionado = selecionadas.reduce((s: number, c: any) => s + totalDe(linhaDe(c)), 0);
   const totalDia = contas.reduce((s: number, c: any) => s + saldoDe(c), 0);
 
   const todasMarcadas = contas.length > 0 && selecionadas.length === contas.length;
@@ -121,7 +128,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
       return;
     }
     const invalida = selecionadas.find((c: any) => {
-      const l = linhas[c.id];
+      const l = linhaDe(c);
       const total = totalDe(l);
       return !(total > 0) || Math.round(total * 100) > Math.round(saldoDe(c) * 100);
     });
@@ -133,7 +140,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
     const cb = contasBancarias.find((c: any) => c.id === contaBancariaId);
     await baixarLote.mutateAsync({
       itens: selecionadas.map((c: any) => {
-        const l = linhas[c.id];
+        const l = linhaDe(c);
         return {
           conta_id: c.id,
           valor_pago: parseFloat(l.valor) || 0,
@@ -198,8 +205,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   </TableRow>
                 )}
                 {contas.map((c: any) => {
-                  const l = linhas[c.id];
-                  if (!l) return null;
+                  const l = linhaDe(c);
                   const saldo = saldoDe(c);
                   const total = totalDe(l);
                   const excede = Math.round(total * 100) > Math.round(saldo * 100);

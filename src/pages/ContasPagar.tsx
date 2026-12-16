@@ -15,6 +15,7 @@ import { useGranjas } from '@/hooks/useGranjas';
 import { useClientesFornecedores } from '@/hooks/useClientesFornecedores';
 import {
   useContasPagar,
+  useContasPagarCalendario,
   useCreateContaPagar,
   useUpdateContaPagar,
   useDeleteContaPagar,
@@ -72,10 +73,12 @@ export default function ContasPagar() {
     busca: busca || undefined,
   });
 
-  // Consulta própria do calendário: todos os títulos em aberto (sem filtro de
-  // status/período), respeitando granja, fornecedor e busca da tela.
-  const { data: contasCalendario, isLoading: loadingCalendario } = useContasPagar({
-    granjaId: filtroGranja,
+  // Consulta própria do calendário: TODOS os títulos em aberto (sem filtro de
+  // status/período e, por padrão, de todas as granjas), para que nenhum
+  // vencimento fique de fora do calendário.
+  const [calTodasGranjas, setCalTodasGranjas] = useState(true);
+  const { data: contasCalendario, isLoading: loadingCalendario } = useContasPagarCalendario({
+    granjaId: calTodasGranjas ? undefined : filtroGranja,
     fornecedorId: filtroFornec,
     busca: busca || undefined,
   });
@@ -218,10 +221,21 @@ export default function ContasPagar() {
 
       {aba === 'calendario' && (
         <>
-          <p className="mb-2 text-xs text-muted-foreground">
-            Os títulos são posicionados pela <strong>data de vencimento</strong>. Cada dia mostra a quantidade e o
-            total em aberto daquele vencimento.
-          </p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Os títulos são posicionados pela <strong>data de vencimento</strong>. Cada dia mostra a quantidade e o
+              total em aberto daquele vencimento — clique no dia para detalhar e baixar.
+            </p>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={calTodasGranjas}
+                onChange={(e) => setCalTodasGranjas(e.target.checked)}
+              />
+              Mostrar todas as granjas
+            </label>
+          </div>
           <CalendarioContasPagar contas={contasCalendario || []} isLoading={loadingCalendario} />
         </>
       )}

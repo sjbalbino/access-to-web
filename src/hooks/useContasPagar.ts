@@ -79,6 +79,56 @@ export function useContasPagar(filtros?: Filtros) {
   });
 }
 
+/**
+ * Consulta dedicada do CALENDÁRIO de contas a pagar.
+ *
+ * Diferenças em relação a `useContasPagar`:
+ *  - traz SOMENTE títulos em aberto (aberto/parcial), então o volume é pequeno;
+ *  - pagina em lotes de 1000 (limite padrão do Supabase), garantindo que
+ *    vencimentos distantes (ex.: 15/12/2026) não sejam cortados da resposta;
+ *  - não aplica filtro de granja por padrão (o calendário mostra todas as
+ *    granjas e permite filtrar dentro dele).
+ */
+export interface FiltrosCalendarioPagar {
+  granjaId?: string;
+  fornecedorId?: string;
+  busca?: string;
+}
+
+export function useContasPagarCalendario(filtros?: FiltrosCalendarioPagar) {
+  return useQuery({
+    // Prefixo 'contas_pagar' para que as invalidações já existentes
+    // (criar/editar/baixar/excluir) também atualizem o calendário.
+    queryKey: ['contas_pagar', 'calendario', filtros],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const PAGINA = 1000;
+      const acumulado: any[] = [];
+      for (let inicio = 0; inicio < 50000; inicio += PAGINA) {
+        let q = supabase
+          .from('contas_pagar' as any)
+          .select(
+            `id, granja_id, fornecedor_id, documento, parcela, data_emissao, data_vencimento,
+             valor_original, valor_pago, status,
+             fornecedor:fornecedor_id(id, nome, nome_fantasia)`
+          )
+          .in('status', ['aberto', 'parcial'])
+          .order('data_vencimento', { ascending: true })
+          .range(inicio, inicio + PAGINA - 1);
+        if (filtros?.granjaId) q = q.eq('granja_id', filtros.granjaId);
+        if (filtros?.fornecedorId) q = q.eq('fornecedor_id', filtros.fornecedorId);
+        if (filtros?.busca) q = q.ilike('documento', `%${filtros.busca}%`);
+        const { data, error } = await q;
+        if (error) throw error;
+        const lote = (data || []) as any[];
+        acumulado.push(...lote);
+        if (lote.length < PAGINA) break;
+      }
+      return acumulado;
+    },
+  });
+}
+
 // Garante que existe pelo menos uma baixa com data_pagamento preenchida
 // antes de permitir status 'pago' ou 'parcial'.
 async function assertBaixaComDataPagamento(contaId: string) {

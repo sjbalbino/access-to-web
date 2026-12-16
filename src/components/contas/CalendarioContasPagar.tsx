@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ChevronLeft, ChevronRight, CalendarDays, CalendarCheck } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ChevronLeft, ChevronRight, CalendarDays, CalendarCheck, Search } from 'lucide-react';
 import {
   addMonths,
   eachDayOfInterval,
@@ -25,18 +26,27 @@ const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /**
  * Normaliza a data de vencimento para a chave 'yyyy-MM-dd'.
- * Aceita 'yyyy-MM-dd', timestamp ISO com hora/timezone e Date.
+ * Aceita 'yyyy-MM-dd', 'dd/MM/yyyy', timestamp ISO com hora/timezone e Date.
  * O calendário é SEMPRE montado pela DATA DE VENCIMENTO.
  */
 function chaveVencimento(valor: unknown): string | null {
   if (!valor) return null;
-  if (valor instanceof Date) return format(valor, 'yyyy-MM-dd');
-  const texto = String(valor);
-  const soData = texto.slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(soData)) return soData;
+  if (valor instanceof Date) return isNaN(valor.getTime()) ? null : format(valor, 'yyyy-MM-dd');
+  const texto = String(valor).trim();
+  // 'yyyy-MM-dd' ou 'yyyy-MM-ddTHH:mm:ss...' -> usa direto a parte da data
+  const iso = texto.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  // 'dd/MM/yyyy' (formato que às vezes vem de importações/legado)
+  const br = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
   const d = parseISO(texto);
   return isNaN(d.getTime()) ? null : format(d, 'yyyy-MM-dd');
 }
+
+const saldoDe = (c: any) => Math.max(0, Number(c?.valor_original || 0) - Number(c?.valor_pago || 0));
+
+const nomeConta = (c: any) =>
+  c?.fornecedor?.nome || c?.fornecedor?.nome_fantasia || c?.documento || 'Conta';
 
 interface Props {
   contas: any[];
@@ -47,6 +57,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
   const [mesRef, setMesRef] = useState<Date>(() => startOfMonth(new Date()));
   const [diaSel, setDiaSel] = useState<string | null>(null);
   const [openDia, setOpenDia] = useState(false);
+  const [buscaDia, setBuscaDia] = useState('');
 
   const hojeStr = format(new Date(), 'yyyy-MM-dd');
 
@@ -55,8 +66,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
     const mapa: Record<string, any[]> = {};
     (contas || []).forEach((c: any) => {
       if (c?.status === 'pago' || c?.status === 'cancelado') return;
-      const saldo = Number(c?.valor_original || 0) - Number(c?.valor_pago || 0);
-      if (saldo <= 0.009) return;
+      if (saldoDe(c) <= 0.009) return;
       const chave = chaveVencimento(c?.data_vencimento);
       if (!chave) return;
       if (!mapa[chave]) mapa[chave] = [];
@@ -71,10 +81,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
     return eachDayOfInterval({ start: inicio, end: fim });
   }, [mesRef]);
 
-  const saldoDe = (c: any) => Math.max(0, Number(c?.valor_original || 0) - Number(c?.valor_pago || 0));
-
-  const totalDoDia = (chave: string) =>
-    (porDia[chave] || []).reduce((s: number, c: any) => s + saldoDe(c), 0);
+  const totalDoDia = (chave: string) => (porDia[chave] || []).reduce((s: number, c: any) => s + saldoDe(c), 0);
 
   const resumoMes = useMemo(() => {
     let total = 0;
@@ -82,8 +89,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
     let vencido = 0;
     let aVencer = 0;
     Object.entries(porDia).forEach(([chave, lista]) => {
-      const d = parseISO(chave);
-      if (!isSameMonth(d, mesRef)) return;
+      if (!isSameMonth(parseISO(chave), mesRef)) return;
       lista.forEach((c: any) => {
         const saldo = saldoDe(c);
         total += saldo;
@@ -117,16 +123,33 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
   }, [porDia, mesRef, hojeStr]);
 
   const abrirDia = (chave: string) => {
-    if (!porDia[chave]?.length) return;
     setDiaSel(chave);
     setOpenDia(true);
+  };
+
+  // Busca por dia: aceita 15/12/2026, 15-12-2026, 2026-12-15 ou só o dia (ex.: 15)
+  const irParaDia = () => {
+    const t = buscaDia.trim();
+    if (!t) return;
+    let chave: string | null = null;
+    const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const br = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    const soDia = t.match(/^(\d{1,2})$/);
+    if (iso) chave = `${iso[1]}-${iso[2]}-${iso[3]}`;
+    else if (br) chave = `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
+    else if (soDia) chave = `${format(mesRef, 'yyyy-MM')}-${soDia[1].padStart(2, '0')}`;
+    if (!chave) return;
+    const d = parseISO(chave);
+    if (isNaN(d.getTime())) return;
+    setMesRef(startOfMonth(d));
+    abrirDia(chave);
   };
 
   return (
     <Card>
       <CardContent className="pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button size="icon" variant="outline" onClick={() => setMesRef((m) => addMonths(m, -1))} title="Mês anterior">
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -142,6 +165,18 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
             <Button variant="ghost" size="sm" onClick={() => setMesRef(startOfMonth(new Date()))}>
               <CalendarDays className="h-4 w-4 mr-1" /> Hoje
             </Button>
+            <div className="flex items-center gap-1">
+              <Input
+                value={buscaDia}
+                onChange={(e) => setBuscaDia(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') irParaDia(); }}
+                placeholder="Ir para 15/12/2026"
+                className="h-9 w-[150px]"
+              />
+              <Button size="icon" variant="outline" onClick={irParaDia} title="Abrir o dia">
+                <Search className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100">
@@ -183,12 +218,15 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                   key={chave}
                   type="button"
                   onClick={() => abrirDia(chave)}
-                  disabled={lista.length === 0}
-                  title={lista.length > 0 ? `${lista.length} título(s) · ${formatBR(total)}` : undefined}
+                  title={
+                    lista.length > 0
+                      ? `${lista.length} título(s) · ${formatBR(total)} — clique para detalhar e baixar`
+                      : 'Sem vencimentos neste dia'
+                  }
                   className={cn(
-                    'relative min-h-[78px] rounded-lg border p-1.5 text-left transition-all',
+                    'relative min-h-[86px] rounded-lg border p-1.5 text-left transition-all',
                     doMes ? 'bg-card' : 'bg-muted/30 text-muted-foreground',
-                    lista.length > 0 ? 'cursor-pointer hover:border-primary hover:shadow-sm' : 'cursor-default',
+                    'cursor-pointer hover:border-primary hover:shadow-sm',
                     vencido && 'border-destructive/40 bg-destructive/5',
                     isToday(dia) && 'ring-2 ring-primary/60'
                   )}
@@ -208,7 +246,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                       </span>
                     )}
                   </div>
-                  {lista.length > 0 && (
+                  {lista.length > 0 ? (
                     <div className="mt-1 space-y-0.5">
                       <div
                         className={cn(
@@ -218,11 +256,13 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                       >
                         {formatBR(total)}
                       </div>
-                      <div className="truncate text-[10px] text-muted-foreground">
-                        {lista[0]?.fornecedor?.nome || lista[0]?.documento || 'Conta'}
-                        {lista.length > 1 ? ` +${lista.length - 1}` : ''}
-                      </div>
+                      <div className="truncate text-[10px] text-muted-foreground">{nomeConta(lista[0])}</div>
+                      {lista.length > 1 && (
+                        <div className="truncate text-[10px] text-muted-foreground">+{lista.length - 1} título(s)</div>
+                      )}
                     </div>
+                  ) : (
+                    <div className="mt-1 text-[10px] text-muted-foreground/60">—</div>
                   )}
                 </button>
               );
@@ -240,7 +280,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
           <span className="flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm ring-2 ring-primary/60" /> Hoje
           </span>
-          <span>Clique em um dia para detalhar e baixar as contas.</span>
+          <span>Clique em qualquer dia para detalhar e baixar as contas.</span>
         </div>
 
         {/* Totais por dia do mês */}
@@ -252,9 +292,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                 Totais por dia de vencimento
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-muted-foreground">
-                  {diasComContas.length} dia(s) com vencimento
-                </span>
+                <span className="text-muted-foreground">{diasComContas.length} dia(s) com vencimento</span>
                 <Badge className="bg-primary/10 text-primary hover:bg-primary/10">
                   Total do mês {formatBR(resumoMes.total)}
                 </Badge>
@@ -269,7 +307,7 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                   onClick={() => abrirDia(d.chave)}
                   className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-primary/5"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <span className={cn('font-semibold', d.vencido && 'text-destructive')}>
                       {format(parseISO(d.chave), 'dd/MM/yyyy')}
                     </span>
@@ -291,6 +329,12 @@ export function CalendarioContasPagar({ contas, isLoading }: Props) {
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {!isLoading && diasComContas.length === 0 && (
+          <div className="mt-4 rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+            Nenhum título em aberto com vencimento em {format(mesRef, 'MMMM yyyy', { locale: ptBR })}.
           </div>
         )}
       </CardContent>
