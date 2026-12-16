@@ -47,7 +47,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
   autoTable(doc, {
     startY: 46,
     margin: { left: 10, right: 10, top: 46, bottom: 16 },
-    didDrawPage: () => desenharCabecalhoBrand(doc),
+    didDrawPage: () => { desenharCabecalhoBrand(doc); },
     head: [["Indicador", "Valor", "Indicador", "Valor"]],
     body: [
       ["Área plantada", `${numero(k.areaPlantadaHa, 1)} ha`, "Área colhida", `${numero(k.areaColhidaHa, 1)} ha`],
@@ -74,7 +74,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       margin: { left: 10, right: 10, top: 46, bottom: 16 },
-      didDrawPage: () => desenharCabecalhoBrand(doc),
+      didDrawPage: () => { desenharCabecalhoBrand(doc); },
       head: [["Evolução mensal", "Plantio (ha)", "Colheita (sacas)", "Venda (sacas)", "Receita (R$)", "Custo (R$)"]],
       body: analise.serieMensal.map((m) => [
         m.label,
@@ -101,7 +101,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       margin: { left: 10, right: 10, top: 46, bottom: 16 },
-      didDrawPage: () => desenharCabecalhoBrand(doc),
+      didDrawPage: () => { desenharCabecalhoBrand(doc); },
       head: [["Lavoura", "Área (ha)", "Produção (sacas)", "Produtividade (sc/ha)", "Custo total", "Custo/saca"]],
       body: analise.lavouras.map((l) => [
         l.lavoura,
@@ -122,7 +122,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       margin: { left: 10, right: 10, top: 46, bottom: 16 },
-      didDrawPage: () => desenharCabecalhoBrand(doc),
+      didDrawPage: () => { desenharCabecalhoBrand(doc); },
       head: [["Composição de custos", "Total (R$)", "% do custo", "R$/ha"]],
       body: [
         ...analise.custos.map((c) => [c.label, moeda(c.total), `${numero(c.percentual, 1)}%`, moeda(c.custoHa)]),
@@ -142,7 +142,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       margin: { left: 10, right: 10, top: 46, bottom: 16 },
-      didDrawPage: () => desenharCabecalhoBrand(doc),
+      didDrawPage: () => { desenharCabecalhoBrand(doc); },
       head: [["Comprador", "Sacas", "Valor (R$)", "Preço médio/saca"]],
       body: analise.compradores.map((c) => [c.nome, numero(c.sacas, 0), moeda(c.valor), moeda(c.precoSaca)]),
       styles: { fontSize: 8, cellPadding: 1.4 },
@@ -155,7 +155,7 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
   autoTable(doc, {
     startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
     margin: { left: 10, right: 10, top: 46, bottom: 16 },
-    didDrawPage: () => desenharCabecalhoBrand(doc),
+    didDrawPage: () => { desenharCabecalhoBrand(doc); },
     head: [["Pontos de atenção"]],
     body: analise.alertas.map((a) => [a]),
     styles: { fontSize: 8, cellPadding: 1.6, overflow: "linebreak" },
