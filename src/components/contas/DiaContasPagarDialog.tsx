@@ -9,7 +9,7 @@ import { ComboboxFilter } from '@/components/ui/combobox-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, CheckCheck, X } from 'lucide-react';
+import { Pencil, CheckCheck, X, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useContasBancarias } from '@/hooks/useContasBancarias';
 import { useBaixarLotePagar, useUpdateContaPagar } from '@/hooks/useContasPagar';
@@ -48,6 +48,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   const [documento, setDocumento] = useState('');
   const [editando, setEditando] = useState<any>(null);
   const [openForm, setOpenForm] = useState(false);
+  const [baixandoId, setBaixandoId] = useState<string | null>(null);
 
   const creditoFornecedor = usaCreditoFornecedor(formaPagamento);
 
@@ -158,6 +159,53 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
     onOpenChange(false);
   };
 
+  // Baixa individual: usa exatamente os valores digitados na linha da conta
+  // (valor, juros, multa e desconto), sem depender da seleção em lote.
+  const handleBaixarUma = async (c: any) => {
+    const l = linhaDe(c);
+    const saldo = saldoDe(c);
+    const total = totalDe(l);
+    if (!dataPagamento) {
+      toast.error('Informe a data de pagamento.');
+      return;
+    }
+    if (!creditoFornecedor && !contaBancariaId) {
+      toast.error('Selecione a conta bancária.');
+      return;
+    }
+    if (!(total > 0)) {
+      toast.error('O total da baixa precisa ser maior que zero.');
+      return;
+    }
+    if (Math.round(total * 100) > Math.round(saldo * 100)) {
+      toast.error(`O total (valor + juros + multa − desconto) não pode passar do saldo de ${formatBR(saldo)}.`);
+      return;
+    }
+
+    const cb = contasBancarias.find((b: any) => b.id === contaBancariaId);
+    setBaixandoId(c.id);
+    try {
+      await baixarLote.mutateAsync({
+        itens: [
+          {
+            conta_id: c.id,
+            valor_pago: parseFloat(l.valor) || 0,
+            juros: creditoFornecedor ? 0 : parseFloat(l.juros) || 0,
+            multa: creditoFornecedor ? 0 : parseFloat(l.multa) || 0,
+            desconto: creditoFornecedor ? 0 : parseFloat(l.desconto) || 0,
+          },
+        ],
+        data_pagamento: dataPagamento,
+        forma_pagamento: formaPagamento,
+        conta_bancaria_id: creditoFornecedor ? null : contaBancariaId || null,
+        conta_bancaria: creditoFornecedor ? null : cb?.nome || null,
+        documento: documento || null,
+      });
+    } finally {
+      setBaixandoId(null);
+    }
+  };
+
   const handleSalvarEdicao = async (dados: any) => {
     if (!editando?.id) return;
     await update.mutateAsync({ id: editando.id, ...(dados || {}) });
@@ -193,7 +241,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   <TableHead className="w-28">Multa</TableHead>
                   <TableHead className="w-28">Desconto</TableHead>
                   <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="w-10"></TableHead>
+                  <TableHead className="w-40 text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -259,14 +307,27 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                         {formatBR(total)}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          title="Editar conta"
-                          onClick={() => { setEditando(c); setOpenForm(true); }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Editar conta"
+                            onClick={() => { setEditando(c); setOpenForm(true); }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                            title="Baixar somente esta conta com os valores informados"
+                            disabled={baixandoId === c.id || excede || !(total > 0)}
+                            onClick={() => handleBaixarUma(c)}
+                          >
+                            <Check className="h-4 w-4" />
+                            {baixandoId === c.id ? 'Baixando...' : 'Baixar'}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -325,6 +386,10 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   Total a baixar: <strong className="text-primary">{formatBR(totalSelecionado)}</strong>
                 </span>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Use o botão <strong>Baixar</strong> na linha para quitar uma conta sozinha (com os juros, multa e desconto
+                informados nela) ou deixe as contas marcadas e use <strong>Baixar N conta(s)</strong> para quitar todas de uma vez.
+              </p>
             </div>
           )}
 
