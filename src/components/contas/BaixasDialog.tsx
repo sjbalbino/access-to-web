@@ -205,8 +205,8 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
     if (!conta) return;
     const v = parseFloat(valorPago);
     if (!Number.isFinite(v) || v <= 0) { toast.error('Informe um valor positivo para a baixa.'); return; }
-    if ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(totalBaixa, saldo)) {
-      toast.error('O total da baixa (valor + juros + multa − desconto) não pode ultrapassar o saldo da parcela.');
+    if ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(v, saldo)) {
+      toast.error('O valor baixado não pode ultrapassar o saldo da parcela.');
       return;
     }
     if (!dataPagamento || (!creditoFornecedor && !contaBancariaId)) return;
@@ -431,7 +431,7 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                 </div>
                 <Button
                   onClick={handleSalvarBaixa}
-                  disabled={!Number.isFinite(parseFloat(valorPago)) || parseFloat(valorPago) <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(totalBaixa, saldo)) || !dataPagamento || (!creditoFornecedor && !contaBancariaId) || baixasRec.isFetching || baixasPag.isFetching || createRec.isPending || createPag.isPending}
+                  disabled={!Number.isFinite(parseFloat(valorPago)) || parseFloat(valorPago) <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(parseFloat(valorPago) || 0, saldo)) || !dataPagamento || (!creditoFornecedor && !contaBancariaId) || baixasRec.isFetching || baixasPag.isFetching || createRec.isPending || createPag.isPending}
                 >
                   {createRec.isPending || createPag.isPending ? (
                     "Registrando..."

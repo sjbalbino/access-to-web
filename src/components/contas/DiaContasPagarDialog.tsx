@@ -24,7 +24,6 @@ const FORMAS = ['pix', 'boleto', 'transferencia', 'dinheiro', 'cheque', 'cartao'
 
 interface Linha {
   sel: boolean;
-  valor: string;
   juros: string;
   multa: string;
   desconto: string;
@@ -68,7 +67,6 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
     contas.forEach((c: any) => {
       novo[c.id] = {
         sel: true,
-        valor: saldoDe(c).toFixed(2),
         juros: '0',
         multa: '0',
         desconto: '0',
@@ -84,7 +82,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   // Linha sempre disponível (mesmo antes do efeito rodar), para o dia abrir
   // com todas as contas listadas e prontas para baixar.
   const linhaDe = (c: any): Linha =>
-    linhas[c.id] || { sel: true, valor: saldoDe(c).toFixed(2), juros: '0', multa: '0', desconto: '0' };
+    linhas[c.id] || { sel: true, juros: '0', multa: '0', desconto: '0' };
 
   // Conta bancária padrão da granja da primeira conta do dia
   useEffect(() => {
@@ -98,11 +96,15 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
   const setLinha = (id: string, patch: Partial<Linha>) =>
     setLinhas((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } } as Record<string, Linha>));
 
-  const totalDe = (l: Linha) =>
-    (parseFloat(l.valor) || 0) + (parseFloat(l.juros) || 0) + (parseFloat(l.multa) || 0) - (parseFloat(l.desconto) || 0);
+  // Total pago = Saldo + Juros + Multa − Desconto.
+  // O saldo é o principal em aberto (não editável); juros/multa aumentam e o
+  // desconto diminui o valor efetivamente pago, então o total pode ficar
+  // acima ou abaixo do saldo.
+  const totalDe = (c: any, l: Linha = linhaDe(c)) =>
+    saldoDe(c) + (parseFloat(l.juros) || 0) + (parseFloat(l.multa) || 0) - (parseFloat(l.desconto) || 0);
 
   const selecionadas = contas.filter((c: any) => linhaDe(c).sel);
-  const totalSelecionado = selecionadas.reduce((s: number, c: any) => s + totalDe(linhaDe(c)), 0);
+  const totalSelecionado = selecionadas.reduce((s: number, c: any) => s + totalDe(c), 0);
   const totalDia = contas.reduce((s: number, c: any) => s + saldoDe(c), 0);
 
   const todasMarcadas = contas.length > 0 && selecionadas.length === contas.length;
@@ -131,13 +133,9 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
       toast.error('Selecione a conta bancária.');
       return;
     }
-    const invalida = selecionadas.find((c: any) => {
-      const l = linhaDe(c);
-      const total = totalDe(l);
-      return !(total > 0) || Math.round(total * 100) > Math.round(saldoDe(c) * 100);
-    });
+    const invalida = selecionadas.find((c: any) => !(totalDe(c) > 0));
     if (invalida) {
-      toast.error(`Confira os valores de "${invalida.fornecedor?.nome || invalida.documento || 'conta'}": o total não pode passar do saldo.`);
+      toast.error(`Confira os valores de "${invalida.fornecedor?.nome || invalida.documento || 'conta'}": o total pago precisa ser maior que zero.`);
       return;
     }
 
@@ -147,7 +145,9 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
         const l = linhaDe(c);
         return {
           conta_id: c.id,
-          valor_pago: parseFloat(l.valor) || 0,
+          // O principal baixado é sempre o saldo em aberto; juros, multa e
+          // desconto entram como ajustes e formam o total pago.
+          valor_pago: saldoDe(c),
           juros: creditoFornecedor ? 0 : parseFloat(l.juros) || 0,
           multa: creditoFornecedor ? 0 : parseFloat(l.multa) || 0,
           desconto: creditoFornecedor ? 0 : parseFloat(l.desconto) || 0,
@@ -162,12 +162,12 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
     onOpenChange(false);
   };
 
-  // Baixa individual: usa exatamente os valores digitados na linha da conta
-  // (valor, juros, multa e desconto), sem depender da seleção em lote.
+  // Baixa individual: usa o saldo da conta + os juros/multa/desconto digitados
+  // na linha, sem depender da seleção em lote.
   const handleBaixarUma = async (c: any) => {
     const l = linhaDe(c);
     const saldo = saldoDe(c);
-    const total = totalDe(l);
+    const total = totalDe(c, l);
     if (!dataPagamento) {
       toast.error('Informe a data de pagamento.');
       return;
@@ -177,11 +177,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
       return;
     }
     if (!(total > 0)) {
-      toast.error('O total da baixa precisa ser maior que zero.');
-      return;
-    }
-    if (Math.round(total * 100) > Math.round(saldo * 100)) {
-      toast.error(`O total (valor + juros + multa − desconto) não pode passar do saldo de ${formatBR(saldo)}.`);
+      toast.error('O total pago (saldo + juros + multa − desconto) precisa ser maior que zero.');
       return;
     }
 
@@ -192,7 +188,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
         itens: [
           {
             conta_id: c.id,
-            valor_pago: parseFloat(l.valor) || 0,
+            valor_pago: saldo,
             juros: creditoFornecedor ? 0 : parseFloat(l.juros) || 0,
             multa: creditoFornecedor ? 0 : parseFloat(l.multa) || 0,
             desconto: creditoFornecedor ? 0 : parseFloat(l.desconto) || 0,
@@ -225,7 +221,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
             <DialogTitle className="flex flex-wrap items-center gap-2">
               Contas a pagar de {tituloData}
               <Badge variant="secondary">{contas.length} título(s)</Badge>
-              <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100">Total {formatBR(totalDia)}</Badge>
+              <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100">Saldo do dia {formatBR(totalDia)}</Badge>
             </DialogTitle>
           </DialogHeader>
 
@@ -238,19 +234,18 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   </TableHead>
                   <TableHead className="min-w-[140px]">Fornecedor</TableHead>
                   <TableHead className="min-w-[90px]">Doc./Parc.</TableHead>
-                  <TableHead className="text-right min-w-[110px]">Saldo</TableHead>
-                  <TableHead className="min-w-[170px]">Valor a pagar</TableHead>
+                  <TableHead className="text-right min-w-[120px]">Saldo</TableHead>
                   <TableHead className="min-w-[150px]">Juros</TableHead>
                   <TableHead className="min-w-[150px]">Multa</TableHead>
                   <TableHead className="min-w-[150px]">Desconto</TableHead>
-                  <TableHead className="text-right min-w-[110px]">Total</TableHead>
+                  <TableHead className="text-right min-w-[130px]">Total a pagar</TableHead>
                   <TableHead className="min-w-[190px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {contas.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-6 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-6 text-muted-foreground">
                       Nenhuma conta em aberto neste dia.
                     </TableCell>
                   </TableRow>
@@ -258,8 +253,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                 {contas.map((c: any) => {
                   const l = linhaDe(c);
                   const saldo = saldoDe(c);
-                  const total = totalDe(l);
-                  const excede = Math.round(total * 100) > Math.round(saldo * 100);
+                  const total = totalDe(c, l);
                   return (
                     <TableRow key={c.id} className={!l.sel ? 'opacity-50' : ''}>
                       <TableCell>
@@ -273,15 +267,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                       <TableCell className="text-xs">
                         {c.documento || '-'}{c.parcela ? ` (${c.parcela})` : ''}
                       </TableCell>
-                      <TableCell className="text-right font-semibold">{formatBR(saldo)}</TableCell>
-                      <TableCell>
-                        <CurrencyInput
-                          value={l.valor === '' ? null : Number(l.valor)}
-                          onChange={(v) => setLinha(c.id, { valor: v == null ? '' : String(v) })}
-                          disabled={!l.sel}
-                          className="h-11 min-w-[150px] text-sm font-semibold"
-                        />
-                      </TableCell>
+                      <TableCell className="text-right font-semibold whitespace-nowrap">{formatBR(saldo)}</TableCell>
                       <TableCell>
                         <CurrencyInput
                           value={l.juros === '' ? null : Number(l.juros)}
@@ -306,7 +292,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                           className="h-11 min-w-[130px] text-sm"
                         />
                       </TableCell>
-                      <TableCell className={`text-right font-semibold ${excede ? 'text-destructive' : 'text-emerald-600'}`}>
+                      <TableCell className="text-right font-semibold whitespace-nowrap text-emerald-600">
                         {formatBR(total)}
                       </TableCell>
                       <TableCell>
@@ -332,7 +318,7 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                             variant="outline"
                             className="h-8 gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
                             title="Baixar somente esta conta com os valores informados"
-                            disabled={baixandoId === c.id || excede || !(total > 0)}
+                            disabled={baixandoId === c.id || !(total > 0)}
                             onClick={() => handleBaixarUma(c)}
                           >
                             <Check className="h-4 w-4" />
@@ -394,14 +380,16 @@ export function DiaContasPagarDialog({ open, onOpenChange, data, contas }: Props
                   {selecionadas.length} de {contas.length} selecionada(s)
                 </span>
                 <span className="text-muted-foreground">
-                  Total a baixar: <strong className="text-primary">{formatBR(totalSelecionado)}</strong>
+                  Total a pagar (selecionadas): <strong className="text-primary">{formatBR(totalSelecionado)}</strong>
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Use o botão <strong>Baixar</strong> na linha para quitar uma conta sozinha (com os juros, multa e desconto
-                informados nela) ou deixe as contas marcadas e use <strong>Baixar N conta(s)</strong> para quitar todas de uma vez.
-                Prefere digitar com calma? Clique no ícone de <strong>calculadora</strong> da linha para abrir a janela ampla
-                de valores (valor a pagar, juros, multa e desconto).
+                O <strong>Saldo</strong> é o principal em aberto do título e não é editável. Informe apenas
+                <strong> juros</strong>, <strong>multa</strong> e <strong>desconto</strong>: o <strong>Total a pagar</strong> é
+                calculado como <strong>Saldo + Juros + Multa − Desconto</strong> e pode ficar acima ou abaixo do saldo.
+                Use o botão <strong>Baixar</strong> na linha para quitar uma conta sozinha ou deixe as contas marcadas e use
+                <strong> Baixar N conta(s)</strong> para quitar todas de uma vez. O ícone de <strong>calculadora</strong> abre a
+                janela ampla para digitar os ajustes com mais conforto.
               </p>
             </div>
           )}
