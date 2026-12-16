@@ -2221,9 +2221,10 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
       const map: Record<string, string> = {};
       if (contaIds.length === 0) return map;
       const { data } = await supabase
-        .from(tabela)
-        .select("conta_id, data_pagamento")
+        .from(tabela as any)
+        .select("conta_id, data_pagamento, estornada")
         .in("conta_id", contaIds)
+        .eq("estornada", false)
         .order("data_pagamento", { ascending: false });
       (data || []).forEach((b: any) => {
         if (!map[b.conta_id]) map[b.conta_id] = b.data_pagamento;

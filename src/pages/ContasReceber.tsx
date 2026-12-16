@@ -8,7 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Pencil, Trash2, DollarSign, ListOrdered } from 'lucide-react';
+import { Plus, Pencil, Trash2, DollarSign, ListOrdered, RotateCcw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGranjas } from '@/hooks/useGranjas';
@@ -39,6 +40,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default function ContasReceber() {
+  const navigate = useNavigate();
   const { canEdit } = useAuth();
   const { data: granjas } = useGranjas();
   const { data: clientes } = useClientesFornecedores();
@@ -123,7 +125,15 @@ export default function ContasReceber() {
 
   return (
     <AppLayout>
-      <PageHeader title="Contas a Receber" description="Títulos a receber e baixas de pagamento" />
+      <PageHeader
+        title="Contas a Receber"
+        description="Títulos a receber e baixas de pagamento"
+        actions={
+          <Button variant="outline" className="gap-2" onClick={() => navigate('/estornos')}>
+            <RotateCcw className="h-4 w-4 text-amber-600" /> Estornos
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Em aberto</div><div className="text-lg font-bold text-sky-600">{formatBR(totais.aberto)}</div></CardContent></Card>

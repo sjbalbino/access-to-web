@@ -92,13 +92,16 @@ export function useRateiosPorPeriodo(filtros: {
           .from('contas_receber' as any)
           .select('id, granja_id, data_emissao, documento, parcela, valor_original, safra_id, dre_conta_id, dre_conta:dre_conta_id(codigo, descricao)')
           .then(({ data }) => data || []),
+        // Baixas estornadas não entram no rateio/relatórios financeiros.
         supabase
           .from('contas_pagar_baixas' as any)
-          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, forma_pagamento, documento, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
+          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, forma_pagamento, documento, estornada, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
+          .eq('estornada', false)
           .then(({ data }) => data || []),
         supabase
           .from('contas_receber_baixas' as any)
-          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, documento, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
+          .select('id, conta_id, data_pagamento, valor_pago, juros, multa, desconto, documento, estornada, conta:conta_id(granja_id, documento, dre_conta_id, safra_id, dre_conta:dre_conta_id(codigo, descricao))')
+          .eq('estornada', false)
           .then(({ data }) => data || []),
       ]);
 

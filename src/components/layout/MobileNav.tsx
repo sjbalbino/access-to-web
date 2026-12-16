@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, Wheat, LogOut, KeyRound, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, DollarSign, Landmark, GitBranch, BarChart3, Package as PackageIcon, Menu, ChevronDown, type LucideIcon, ClipboardCheck, Repeat } from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, Wheat, LogOut, KeyRound, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, DollarSign, Landmark, GitBranch, BarChart3, Package as PackageIcon, Menu, ChevronDown, RotateCcw, type LucideIcon, ClipboardCheck, Repeat } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,7 @@ const menuGroups: MenuGroup[] = [
       { title: "Contas a Pagar", icon: DollarSign, path: "/contas-pagar", color: "text-rose-600" },
       { title: "Lançamentos", icon: DollarSign, path: "/lancamentos-financeiros", color: "text-emerald-600" },
       { title: "Contas Bancárias", icon: Landmark, path: "/contas-bancarias", color: "text-emerald-600" },
+      { title: "Estornos", icon: RotateCcw, path: "/estornos", color: "text-amber-600" },
       { title: "Estrutura DRE", icon: GitBranch, path: "/dre-estrutura", color: "text-blue-600" },
       { title: "Relatórios Financeiros", icon: BarChart3, path: "/relatorios/financeiro", color: "text-purple-600" },
       { title: "Relatórios IR (Sócios)", icon: FileText, path: "/relatorios-ir", color: "text-amber-600" },

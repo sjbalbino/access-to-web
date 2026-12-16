@@ -134,8 +134,9 @@ export function useContasPagarCalendario(filtros?: FiltrosCalendarioPagar) {
 async function assertBaixaComDataPagamento(contaId: string) {
   const { data, error } = await supabase
     .from('contas_pagar_baixas' as any)
-    .select('id, data_pagamento')
-    .eq('conta_id', contaId);
+    .select('id, data_pagamento, estornada')
+    .eq('conta_id', contaId)
+    .eq('estornada', false);
   if (error) throw error;
   const valida = (data || []).some((b: any) => !!b.data_pagamento);
   if (!valida) {

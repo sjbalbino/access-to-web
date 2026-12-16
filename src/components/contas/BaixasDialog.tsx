@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ComboboxFilter } from '@/components/ui/combobox-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
-import { Trash2, Plus, Printer } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Trash2, Plus, Printer, RotateCcw, Undo2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { gerarReciboPDF } from '@/lib/reciboPdf';
@@ -27,6 +28,8 @@ import {
 } from '@/hooks/useContasPagar';
 import { confirmarExclusao } from '@/components/ui/confirm-dialog-provider';
 import { CREDITO_FORNECEDOR, prepararBaixaPagar, usaCreditoFornecedor, validarValorBaixa } from '@/lib/baixaCreditoFornecedor';
+import { EstornoDialog } from './EstornoDialog';
+import { useReverterEstorno, type BaixaEstorno } from '@/hooks/useEstornos';
 import { toast } from 'sonner';
 
 const formatBR = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -49,7 +52,7 @@ interface Props {
 }
 
 export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
-  const { canEdit } = useAuth();
+  const { canEdit, user, profile } = useAuth();
   const baixasRec = useBaixasContaReceber(tipo === 'receber' ? conta?.id ?? null : null);
   const baixasPag = useBaixasContaPagar(tipo === 'pagar' ? conta?.id ?? null : null);
   const createRec = useCreateBaixaReceber();
@@ -59,8 +62,16 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
 
   const baixas = (tipo === 'receber' ? baixasRec.data : baixasPag.data) || [];
   const vinculadaEntrada = tipo === 'pagar' && !!conta?.entrada_nfe_id;
-  const totalPago = baixas.reduce((s, b) => s + Number(b.valor_pago) + Number(b.juros) + Number(b.multa) - Number(b.desconto), 0);
+  // Baixas estornadas continuam no histórico, mas não entram no total pago.
+  const totalPago = baixas
+    .filter((b: any) => !b.estornada)
+    .reduce((s, b: any) => s + Number(b.valor_pago) + Number(b.juros) + Number(b.multa) - Number(b.desconto), 0);
   const saldo = conta ? Number(conta.valor_original) - totalPago : 0;
+
+  // Estorno de baixa (pagamento ou recebimento)
+  const reverterEstorno = useReverterEstorno();
+  const [openEstorno, setOpenEstorno] = useState(false);
+  const [baixaEstorno, setBaixaEstorno] = useState<BaixaEstorno | null>(null);
 
   const [dataPagamento, setDataPagamento] = useState(new Date().toISOString().slice(0, 10));
   const [valorPago, setValorPago] = useState('');
@@ -285,15 +296,16 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     <TableHead className="text-right">Multa</TableHead>
                     <TableHead className="text-right">Desc.</TableHead>
                     <TableHead>Doc.</TableHead>
-                    <TableHead className="w-20"></TableHead>
+                    <TableHead>Situação</TableHead>
+                    <TableHead className="w-28"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {baixas.length === 0 && (
-                    <TableRow><TableCell colSpan={8 + (tipo === 'receber' ? 1 : 0)} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={9 + (tipo === 'receber' ? 1 : 0)} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
                   )}
                   {baixas.map((b: any) => (
-                    <TableRow key={b.id}>
+                    <TableRow key={b.id} className={b.estornada ? 'bg-amber-50/60' : ''}>
                       <TableCell>{format(parseISO(b.data_pagamento), 'dd/MM/yyyy')}</TableCell>
                       {tipo === 'receber' && (
                         <TableCell className="font-mono text-xs">{b.numero_recibo || '-'}</TableCell>
@@ -305,14 +317,62 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       <TableCell className="text-right">{formatBR(Number(b.desconto))}</TableCell>
                       <TableCell>{b.documento || '-'}</TableCell>
                       <TableCell>
+                        {b.estornada ? (
+                          <div className="space-y-0.5">
+                            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">Estornada</Badge>
+                            {b.estorno_motivo && (
+                              <div className="max-w-[160px] truncate text-[11px] text-muted-foreground" title={b.estorno_motivo}>
+                                {b.estorno_motivo}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">Válida</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <div className="flex gap-1">
-                          {tipo === 'receber' && b.numero_recibo && (
+                          {tipo === 'receber' && b.numero_recibo && !b.estornada && (
                             <Button size="icon" variant="ghost" title="Imprimir recibo" onClick={() => handleReimprimir(b)}>
                               <Printer className="h-4 w-4" />
                             </Button>
                           )}
+                          {canEdit && !b.estornada && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Estornar esta baixa"
+                              onClick={() => { setBaixaEstorno(b as BaixaEstorno); setOpenEstorno(true); }}
+                            >
+                              <RotateCcw className="h-4 w-4 text-amber-600" />
+                            </Button>
+                          )}
+                          {canEdit && b.estornada && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Reverter estorno"
+                              disabled={reverterEstorno.isPending}
+                              onClick={async () => {
+                                const ok = await confirmarExclusao({
+                                  title: 'Reverter estorno',
+                                  description: 'A baixa voltará a valer e o título será recalculado. Deseja continuar?',
+                                  confirmText: 'Reverter',
+                                });
+                                if (!ok) return;
+                                await reverterEstorno.mutateAsync({
+                                  tipo,
+                                  baixa: b as BaixaEstorno,
+                                  usuarioId: user?.id ?? null,
+                                  usuarioNome: profile?.nome || user?.email || null,
+                                });
+                              }}
+                            >
+                              <Undo2 className="h-4 w-4 text-emerald-600" />
+                            </Button>
+                          )}
                           {canEdit && (
-                            <Button size="icon" variant="ghost" onClick={() => handleDelete(b.id)}>
+                            <Button size="icon" variant="ghost" title="Excluir baixa" onClick={() => handleDelete(b.id)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
                           )}
@@ -450,6 +510,33 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
           <Button variant="outline" onClick={() => onOpenChange(false)}>Fechar</Button>
         </DialogFooter>
       </DialogContent>
+
+      <EstornoDialog
+        open={openEstorno}
+        onOpenChange={(v) => {
+          setOpenEstorno(v);
+          if (!v) setBaixaEstorno(null);
+        }}
+        tipo={tipo}
+        baixa={
+          baixaEstorno
+            ? {
+                ...baixaEstorno,
+                conta: conta
+                  ? {
+                      id: conta.id,
+                      documento: conta.documento,
+                      parcela: conta.parcela,
+                      granja_id: granjaIdConta,
+                      valor_original: Number(conta.valor_original),
+                      valor_pago: Number(conta.valor_pago),
+                      status: null,
+                    }
+                  : null,
+              }
+            : null
+        }
+      />
     </Dialog>
   );
 }

@@ -1,4 +1,4 @@
-import { Building2, Leaf, Calendar, Users, Map, DollarSign, GitBranch, LayoutDashboard, Wheat, Shield, Warehouse, FolderOpen, Ruler, Package, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, Landmark, ClipboardCheck, type LucideIcon } from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, DollarSign, GitBranch, LayoutDashboard, Wheat, Shield, Warehouse, FolderOpen, Ruler, Package, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, Landmark, ClipboardCheck, RotateCcw, type LucideIcon } from "lucide-react";
 
 export interface RouteInfo {
   title: string;
@@ -32,6 +32,7 @@ export const routeMap: Record<string, RouteInfo> = {
   "/lancamentos-financeiros": { title: "Lançamentos Financeiros", icon: DollarSign, color: "text-emerald-600" },
   "/dre-estrutura": { title: "Estrutura DRE", icon: GitBranch, color: "text-blue-600" },
   "/contas-bancarias": { title: "Contas Bancárias", icon: Landmark, color: "text-emerald-600" },
+  "/estornos": { title: "Estornos", icon: RotateCcw, color: "text-amber-600" },
   "/controle-paralelo": { title: "Controle Gerencial", icon: ClipboardCheck, color: "text-fuchsia-600" },
   "/controle-paralelo/relatorios": { title: "Relatórios Gerenciais", icon: BarChart3, color: "text-fuchsia-600" },
   "/produtos": { title: "Produtos", icon: Package, color: "text-amber-500" },

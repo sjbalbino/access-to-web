@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useTabs } from "@/contexts/TabsContext";
-import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, ChevronLeft, ChevronRight, ChevronDown, Wheat, LogOut, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, DollarSign, GitBranch, Repeat, Landmark, CheckCircle2, KeyRound, type LucideIcon, ClipboardCheck } from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, ChevronLeft, ChevronRight, ChevronDown, Wheat, LogOut, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, DollarSign, GitBranch, Repeat, Landmark, CheckCircle2, KeyRound, RotateCcw, type LucideIcon, ClipboardCheck } from "lucide-react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
@@ -81,6 +81,7 @@ const menuGroups: MenuGroup[] = [
       { title: "Lançamentos", icon: DollarSign, path: "/lancamentos-financeiros", color: "text-emerald-600" },
       { title: "Conciliação Bancária", icon: CheckCircle2, path: "/conciliacao-bancaria", color: "text-emerald-600" },
       { title: "Contas Bancárias", icon: Landmark, path: "/contas-bancarias", color: "text-emerald-600" },
+      { title: "Estornos", icon: RotateCcw, path: "/estornos", color: "text-amber-600" },
 
       { title: "Estrutura DRE", icon: GitBranch, path: "/dre-estrutura", color: "text-blue-600" },
       { title: "Relatórios Financeiros", icon: BarChart3, path: "/relatorios/financeiro", color: "text-purple-600" },
