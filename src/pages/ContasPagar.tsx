@@ -208,7 +208,7 @@ export default function ContasPagar() {
       <Tabs value={aba} onValueChange={(v) => setAba(v as 'calendario' | 'lista')} className="mb-3">
         <TabsList>
           <TabsTrigger value="calendario" className="gap-2">
-            <CalendarDays className="h-4 w-4" /> Calendário
+            <CalendarDays className="h-4 w-4" /> Calendário (vencimento)
           </TabsTrigger>
           <TabsTrigger value="lista" className="gap-2">
             <List className="h-4 w-4" /> Lista
@@ -217,7 +217,13 @@ export default function ContasPagar() {
       </Tabs>
 
       {aba === 'calendario' && (
-        <CalendarioContasPagar contas={contasCalendario || []} isLoading={loadingCalendario} />
+        <>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Os títulos são posicionados pela <strong>data de vencimento</strong>. Cada dia mostra a quantidade e o
+            total em aberto daquele vencimento.
+          </p>
+          <CalendarioContasPagar contas={contasCalendario || []} isLoading={loadingCalendario} />
+        </>
       )}
 
       {aba === 'lista' && (
