@@ -24,6 +24,7 @@ import { useSafras, useSafraPrincipal } from "@/hooks/useSafras";
 import { useProdutores } from "@/hooks/useProdutores";
 import { useControleLavouras } from "@/hooks/useControleLavouras";
 import { useAnaliseSafra } from "@/hooks/useAnaliseSafra";
+import { ModulosSistema } from "@/components/dashboard/ModulosSistema";
 
 const quickAccessItems = [
   {
@@ -204,6 +205,9 @@ export default function Index() {
           </CardContent>
         </Card>
       )}
+
+      {/* Novidades e módulos do sistema */}
+      <ModulosSistema />
 
       {/* Quick Access */}
       <Card className="mb-8">
