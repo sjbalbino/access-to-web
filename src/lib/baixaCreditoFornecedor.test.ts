@@ -15,8 +15,11 @@ describe('Baixa de parcelas de entrada por crédito no fornecedor', () => {
     expect(baixa.conta_bancaria).toBeNull();
     expect(baixa.lancamento_financeiro_id).toBeNull();
   });
-  it('não aplica acréscimos ou decréscimos nas parcelas da entrada', () => {
-    expect(prepararBaixaPagar({ ...dados, forma_pagamento: 'pix' }, true)).toMatchObject({ juros: 0, multa: 0, desconto: 0 });
+  it('preserva juros, multa e desconto nas parcelas da entrada pagas em dinheiro', () => {
+    expect(prepararBaixaPagar({ ...dados, forma_pagamento: 'pix' }, true)).toMatchObject({ juros: 10, multa: 20, desconto: 30 });
+  });
+  it('zera os ajustes quando a baixa é por crédito no fornecedor', () => {
+    expect(prepararBaixaPagar(dados, false)).toMatchObject({ juros: 0, multa: 0, desconto: 0 });
   });
   it('distingue o crédito das formas com movimento de dinheiro', () => {
     expect(usaCreditoFornecedor('credito_fornecedor')).toBe(true);

@@ -59,7 +59,6 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
 
   const baixas = (tipo === 'receber' ? baixasRec.data : baixasPag.data) || [];
   const vinculadaEntrada = tipo === 'pagar' && !!conta?.entrada_nfe_id;
-  const exibirAjustesHistorico = !vinculadaEntrada || baixas.some(b => Number(b.juros) !== 0 || Number(b.multa) !== 0 || Number(b.desconto) !== 0);
   const totalPago = baixas.reduce((s, b) => s + Number(b.valor_pago) + Number(b.juros) + Number(b.multa) - Number(b.desconto), 0);
   const saldo = conta ? Number(conta.valor_original) - totalPago : 0;
 
@@ -70,7 +69,11 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
   const [desconto, setDesconto] = useState('0');
   const [formaPagamento, setFormaPagamento] = useState<string | undefined>('pix');
   const creditoFornecedor = tipo === 'pagar' && usaCreditoFornecedor(formaPagamento);
-  const semAjustes = tipo === 'pagar' && (!!conta?.entrada_nfe_id || creditoFornecedor);
+  // Juros, multa e desconto ficam disponíveis em qualquer baixa em dinheiro
+  // (inclusive nas parcelas de entrada de NF-e). Só a compensação por crédito
+  // no fornecedor não movimenta valores, então os ajustes são desconsiderados.
+  const semAjustes = creditoFornecedor;
+  const totalBaixa = (parseFloat(valorPago) || 0) + (semAjustes ? 0 : (parseFloat(juros) || 0)) + (semAjustes ? 0 : (parseFloat(multa) || 0)) - (semAjustes ? 0 : (parseFloat(desconto) || 0));
   const [contaBancariaId, setContaBancariaId] = useState<string>('');
   const { data: contasBancarias = [] } = useContasBancarias({ ativo: true });
   const [documento, setDocumento] = useState('');
@@ -201,7 +204,11 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
   const handleSalvarBaixa = async () => {
     if (!conta) return;
     const v = parseFloat(valorPago);
-    if (!Number.isFinite(v) || v <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(v, saldo))) { toast.error('Informe um valor positivo que não ultrapasse o saldo da parcela.'); return; }
+    if (!Number.isFinite(v) || v <= 0) { toast.error('Informe um valor positivo para a baixa.'); return; }
+    if ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(totalBaixa, saldo)) {
+      toast.error('O total da baixa (valor + juros + multa − desconto) não pode ultrapassar o saldo da parcela.');
+      return;
+    }
     if (!dataPagamento || (!creditoFornecedor && !contaBancariaId)) return;
     const numeroRecibo = tipo === 'receber' ? (proximoRecibo || null) : null;
     const cbSelecionada = contasBancarias.find((c: any) => c.id === contaBancariaId);
@@ -274,18 +281,16 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                     {tipo === 'receber' && <TableHead>Recibo</TableHead>}
                     <TableHead>Forma</TableHead>
                     <TableHead className="text-right">Valor</TableHead>
-                    {exibirAjustesHistorico && <>
                     <TableHead className="text-right">Juros</TableHead>
                     <TableHead className="text-right">Multa</TableHead>
                     <TableHead className="text-right">Desc.</TableHead>
-                    </>}
                     <TableHead>Doc.</TableHead>
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {baixas.length === 0 && (
-                    <TableRow><TableCell colSpan={5 + (tipo === 'receber' ? 1 : 0) + (exibirAjustesHistorico ? 3 : 0)} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={8 + (tipo === 'receber' ? 1 : 0)} className="text-center text-muted-foreground py-4">Nenhuma baixa</TableCell></TableRow>
                   )}
                   {baixas.map((b: any) => (
                     <TableRow key={b.id}>
@@ -295,11 +300,9 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                       )}
                       <TableCell>{usaCreditoFornecedor(b.forma_pagamento) ? 'Crédito no fornecedor' : b.forma_pagamento || '-'}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.valor_pago))}</TableCell>
-                      {exibirAjustesHistorico && <>
                       <TableCell className="text-right">{formatBR(Number(b.juros))}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.multa))}</TableCell>
                       <TableCell className="text-right">{formatBR(Number(b.desconto))}</TableCell>
-                      </>}
                       <TableCell>{b.documento || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
@@ -346,21 +349,21 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                   </div>
                   {!semAjustes && <>
                   <div>
-                    <Label>Juros</Label>
+                    <Label>Juros (R$)</Label>
                     <CurrencyInput
                       value={juros === '' ? null : Number(juros)}
                       onChange={(v) => setJuros(v == null ? '0' : String(v))}
                     />
                   </div>
                   <div>
-                    <Label>Multa</Label>
+                    <Label>Multa (R$)</Label>
                     <CurrencyInput
                       value={multa === '' ? null : Number(multa)}
                       onChange={(v) => setMulta(v == null ? '0' : String(v))}
                     />
                   </div>
                   <div>
-                    <Label>Desconto</Label>
+                    <Label>Desconto (R$)</Label>
                     <CurrencyInput
                       value={desconto === '' ? null : Number(desconto)}
                       onChange={(v) => setDesconto(v == null ? '0' : String(v))}
@@ -412,9 +415,19 @@ export function BaixasDialog({ open, onOpenChange, tipo, conta }: Props) {
                   <Label>Observações</Label>
                   <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} />
                 </div>
-                <Button 
-                  onClick={handleSalvarBaixa} 
-                  disabled={!Number.isFinite(parseFloat(valorPago)) || parseFloat(valorPago) <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(parseFloat(valorPago), saldo)) || !dataPagamento || (!creditoFornecedor && !contaBancariaId) || baixasRec.isFetching || baixasPag.isFetching || createRec.isPending || createPag.isPending}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">Valor: <strong className="text-foreground">{formatBR(parseFloat(valorPago) || 0)}</strong></span>
+                  {!semAjustes && <>
+                    <span className="text-muted-foreground">+ Juros: <strong className="text-foreground">{formatBR(parseFloat(juros) || 0)}</strong></span>
+                    <span className="text-muted-foreground">+ Multa: <strong className="text-foreground">{formatBR(parseFloat(multa) || 0)}</strong></span>
+                    <span className="text-muted-foreground">− Desconto: <strong className="text-foreground">{formatBR(parseFloat(desconto) || 0)}</strong></span>
+                  </>}
+                  <span className="text-muted-foreground">Total da baixa: <strong className="text-primary">{formatBR(totalBaixa)}</strong></span>
+                  <span className="text-muted-foreground">Saldo após baixa: <strong className="text-foreground">{formatBR(Math.max(0, saldo - totalBaixa))}</strong></span>
+                </div>
+                <Button
+                  onClick={handleSalvarBaixa}
+                  disabled={!Number.isFinite(parseFloat(valorPago)) || parseFloat(valorPago) <= 0 || ((vinculadaEntrada || creditoFornecedor) && !validarValorBaixa(totalBaixa, saldo)) || !dataPagamento || (!creditoFornecedor && !contaBancariaId) || baixasRec.isFetching || baixasPag.isFetching || createRec.isPending || createPag.isPending}
                 >
                   {createRec.isPending || createPag.isPending ? (
                     "Registrando..."

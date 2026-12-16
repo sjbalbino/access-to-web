@@ -94,7 +94,13 @@ export function useColheitasPendentes(safraId: string | null) {
       return data as ColheitaPendente[];
     },
     enabled: !!safraId,
-    refetchInterval: 10000, // Atualiza a cada 10 segundos
+    // Atualiza a lista de cargas pendentes a cada 60s (antes eram 10s, o que
+    // recarregava a tela inteira com muita frequência). As mutações de entrada
+    // e saída já invalidam esta consulta na hora, então o dado novo aparece
+    // imediatamente após qualquer lançamento.
+    refetchInterval: 60000,
+    refetchIntervalInBackground: false,
+    staleTime: 30000,
   });
 }
 

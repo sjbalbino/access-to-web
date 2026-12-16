@@ -64,9 +64,10 @@ export function useEntradasPorChaves(chaves: string[]) {
       return map;
     },
     enabled: chavesNormalizadas.length > 0,
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    // Antes recarregava a cada montagem/foco de janela (staleTime 0), gerando
+    // consultas repetidas. Agora reaproveita o resultado por 2 minutos.
+    staleTime: 120_000,
+    refetchOnWindowFocus: false,
   });
 }
 

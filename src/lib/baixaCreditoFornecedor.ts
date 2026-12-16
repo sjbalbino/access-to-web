@@ -15,12 +15,18 @@ interface DadosBaixa {
   desconto: number;
 }
 
-/** Mantém o valor principal; não transforma crédito em desconto nem saída bancária. */
-export function prepararBaixaPagar<T extends DadosBaixa>(dados: T, vinculadaEntrada: boolean): T {
+/**
+ * Mantém o valor principal; não transforma crédito em desconto nem saída bancária.
+ * Juros, multa e desconto são preservados em qualquer baixa em dinheiro
+ * (inclusive nas parcelas vindas de entrada de NF-e), pois o usuário pode
+ * precisar registrar acréscimos/abatimentos no momento do pagamento.
+ * Somente a compensação "crédito no fornecedor" zera os ajustes.
+ */
+export function prepararBaixaPagar<T extends DadosBaixa>(dados: T, _vinculadaEntrada: boolean): T {
   const credito = usaCreditoFornecedor(dados.forma_pagamento);
   return {
     ...dados,
-    ...(vinculadaEntrada || credito ? { juros: 0, multa: 0, desconto: 0 } : {}),
+    ...(credito ? { juros: 0, multa: 0, desconto: 0 } : {}),
     ...(credito ? { conta_bancaria_id: null, conta_bancaria: null, lancamento_financeiro_id: null } : {}),
   };
 }
