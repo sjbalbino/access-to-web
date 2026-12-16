@@ -45,6 +45,7 @@ import EntradaColheita from "./pages/EntradaColheita";
 import DevolucaoDeposito from "./pages/DevolucaoDeposito";
 import CompraCereais from "./pages/CompraCereais";
 import Relatorios from "./pages/Relatorios";
+import AnaliseSafra from "./pages/AnaliseSafra";
 import LancamentosFinanceiros from "./pages/LancamentosFinanceiros";
 import DreEstrutura from "./pages/DreEstrutura";
 import ImportarDados from "./pages/ImportarDados";
@@ -135,6 +136,7 @@ const App = () => (
               <Route path="/compra-cereais" element={<ProtectedRoute><CompraCereais /></ProtectedRoute>} />
               <Route path="/entradas-nfe" element={<ProtectedRoute><EntradasNfe /></ProtectedRoute>} />
               <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
+              <Route path="/analise-safra" element={<ProtectedRoute><AnaliseSafra /></ProtectedRoute>} />
               <Route path="/relatorios/producao" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
               <Route path="/relatorios/comercial" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
               <Route path="/relatorios/financeiro" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />

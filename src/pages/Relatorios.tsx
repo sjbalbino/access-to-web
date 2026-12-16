@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { ControlePlacasDialog } from "@/components/relatorios/ControlePlacasDial
 type TipoRelatorio =
   | "extrato" | "extrato_movimentacao" | "resumo_produtor" | "colheitas" | "colheita_diaria" | "entrega_variedade" | "resumo_colheita_lavoura" | "custos_lavoura" | "extrato_depositos" | "vendas" | "vendas_sem_contrato"
   | "extrato_venda_producao" | "demonstrativo_gerencial" | "dre" | "bens_moveis"
-  | "saldo_disponivel" | "depositos_geral" | "resumo_local" | "extrato_cf" | "controle_placas";
+  | "saldo_disponivel" | "depositos_geral" | "resumo_local" | "extrato_cf" | "controle_placas" | "analise_safra";
 
 
 
@@ -26,6 +26,8 @@ interface RelatorioCard {
   iconBg: string;
   iconColor: string;
   primario?: boolean;
+  /** Quando informado, o card abre uma página do sistema em vez do diálogo de relatório. */
+  link?: string;
 }
 
 interface Grupo {
@@ -39,6 +41,9 @@ const GRUPOS: Grupo[] = [
     secao: "producao",
     titulo: "Produção / Estoque",
     cards: [
+      { tipo: "analise_safra", titulo: "Análise da Safra", descricao: "Painel gerencial com gráficos",
+        detalhe: "Plantio, colheita, custos e vendas da safra em gráficos e indicadores: produtividade, custo por saca, receita, margem e preço médio. Gera PDF e Excel.",
+        icon: BarChart3, iconBg: "bg-emerald-500/10", iconColor: "text-emerald-600", primario: true, link: "/analise-safra" },
       { tipo: "extrato", titulo: "Extrato do Produtor", descricao: "Movimentação completa por produtor",
         detalhe: "Colheitas, transferências, devoluções, notas de depósito e saldo final.",
         icon: FileText, iconBg: "bg-primary/10", iconColor: "text-primary", primario: true },
@@ -133,12 +138,14 @@ function detectarSecao(pathname: string): Secao {
 
 export default function Relatorios() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const secao = detectarSecao(pathname);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [tipoRelatorio, setTipoRelatorio] = useState<TipoRelatorio>("extrato");
 
   const [placasOpen, setPlacasOpen] = useState(false);
-  const abrirRelatorio = (tipo: TipoRelatorio) => {
+  const abrirRelatorio = (tipo: TipoRelatorio, link?: string) => {
+    if (link) { navigate(link); return; }
     if (tipo === "controle_placas") { setPlacasOpen(true); return; }
     setTipoRelatorio(tipo);
     setDialogOpen(true);
@@ -179,11 +186,11 @@ export default function Relatorios() {
                   <CardContent>
                     <p className="text-sm text-muted-foreground mb-4">{card.detalhe}</p>
                     <Button
-                      onClick={() => abrirRelatorio(card.tipo)}
+                      onClick={() => abrirRelatorio(card.tipo, card.link)}
                       variant={card.primario ? "default" : "outline"}
                       className="w-full"
                     >
-                      Gerar Relatório
+                      {card.link ? "Abrir painel" : "Gerar Relatório"}
                     </Button>
                   </CardContent>
                 </Card>
@@ -193,7 +200,13 @@ export default function Relatorios() {
         </div>
       ))}
 
-      {tipoRelatorio !== "controle_placas" && <RelatorioDialog tipo={tipoRelatorio as Exclude<TipoRelatorio, "controle_placas">} open={dialogOpen} onOpenChange={setDialogOpen} />}
+      {tipoRelatorio !== "controle_placas" && tipoRelatorio !== "analise_safra" && (
+        <RelatorioDialog
+          tipo={tipoRelatorio as Exclude<TipoRelatorio, "controle_placas" | "analise_safra">}
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+        />
+      )}
       <ControlePlacasDialog open={placasOpen} onOpenChange={setPlacasOpen} />
     </AppLayout>
   );

@@ -1,42 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useTabs } from "@/contexts/TabsContext";
-import {
-  Building2,
-  Leaf,
-  Calendar,
-  Users,
-  Map,
-  LayoutDashboard,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Wheat,
-  LogOut,
-  User,
-  Shield,
-  Package,
-  FolderOpen,
-  Ruler,
-  Warehouse,
-  Truck,
-  Droplets,
-  Crown,
-  FileText,
-  Receipt,
-  ShoppingCart,
-  ArrowRightLeft,
-  BarChart3,
-  DatabaseBackup,
-  DollarSign,
-  GitBranch,
-  Repeat,
-  Landmark,
-  CheckCircle2,
-  KeyRound,
-  LucideIcon,
-  ClipboardCheck,
-} from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, ChevronLeft, ChevronRight, ChevronDown, Wheat, LogOut, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, DollarSign, GitBranch, Repeat, Landmark, CheckCircle2, KeyRound, type LucideIcon, ClipboardCheck } from "lucide-react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
@@ -88,6 +53,7 @@ const menuGroups: MenuGroup[] = [
       { title: "Lavouras", icon: Map, path: "/lavouras", color: "text-chart-5" },
       { title: "Controle Lavoura", icon: Wheat, path: "/controle-lavoura", color: "text-lime-600" },
       { title: "Entrada Colheita", icon: Truck, path: "/entrada-colheita", color: "text-orange-500" },
+      { title: "Análise da Safra", icon: BarChart3, path: "/analise-safra", color: "text-emerald-600" },
       { title: "Relatórios Produção", icon: BarChart3, path: "/relatorios/producao", color: "text-purple-600" },
     ],
   },

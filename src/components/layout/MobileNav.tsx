@@ -1,39 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import {
-  Building2,
-  Leaf,
-  Calendar,
-  Users,
-  Map,
-  LayoutDashboard,
-  Wheat,
-  LogOut,
-  KeyRound,
-  User,
-  Shield,
-  Package,
-  FolderOpen,
-  Ruler,
-  Warehouse,
-  Truck,
-  Droplets,
-  Crown,
-  FileText,
-  Receipt,
-  ShoppingCart,
-  ArrowRightLeft,
-  DollarSign,
-  Landmark,
-  GitBranch,
-  BarChart3,
-  Package as PackageIcon,
-  Menu,
-  ChevronDown,
-  LucideIcon,
-
-  ClipboardCheck,
-  Repeat,
-} from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, LayoutDashboard, Wheat, LogOut, KeyRound, User, Shield, Package, FolderOpen, Ruler, Warehouse, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, DollarSign, Landmark, GitBranch, BarChart3, Package as PackageIcon, Menu, ChevronDown, type LucideIcon, ClipboardCheck, Repeat } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -80,6 +46,7 @@ const menuGroups: MenuGroup[] = [
       { title: "Lavouras", icon: Map, path: "/lavouras", color: "text-chart-5" },
       { title: "Controle Lavoura", icon: Wheat, path: "/controle-lavoura", color: "text-lime-600" },
       { title: "Entrada Colheita", icon: Truck, path: "/entrada-colheita", color: "text-orange-500" },
+      { title: "Análise da Safra", icon: BarChart3, path: "/analise-safra", color: "text-emerald-600" },
       { title: "Relatórios Produção", icon: BarChart3, path: "/relatorios/producao", color: "text-purple-600" },
     ],
   },

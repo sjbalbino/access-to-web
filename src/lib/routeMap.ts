@@ -1,31 +1,4 @@
-import {
-  Building2,
-  Leaf,
-  Calendar,
-  Users,
-  Map,
-  DollarSign,
-  GitBranch,
-  LayoutDashboard,
-  Wheat,
-  Shield,
-  Warehouse,
-  FolderOpen,
-  Ruler,
-  Package,
-  Truck,
-  Droplets,
-  Crown,
-  FileText,
-  Receipt,
-  ShoppingCart,
-  ArrowRightLeft,
-  BarChart3,
-  DatabaseBackup,
-  Landmark,
-  ClipboardCheck,
-  LucideIcon,
-} from "lucide-react";
+import { Building2, Leaf, Calendar, Users, Map, DollarSign, GitBranch, LayoutDashboard, Wheat, Shield, Warehouse, FolderOpen, Ruler, Package, Truck, Droplets, Crown, FileText, Receipt, ShoppingCart, ArrowRightLeft, BarChart3, DatabaseBackup, Landmark, ClipboardCheck, type LucideIcon } from "lucide-react";
 
 export interface RouteInfo {
   title: string;
@@ -51,6 +24,7 @@ export const routeMap: Record<string, RouteInfo> = {
   "/compra-cereais": { title: "Compra Cereais", icon: Wheat, color: "text-yellow-600" },
   "/entradas-nfe": { title: "Entradas NF-e", icon: Package, color: "text-teal-600" },
   "/relatorios": { title: "Relatórios", icon: BarChart3, color: "text-purple-600" },
+  "/analise-safra": { title: "Análise da Safra", icon: BarChart3, color: "text-emerald-600" },
   "/relatorios/producao": { title: "Relatórios Produção", icon: BarChart3, color: "text-purple-600" },
   "/relatorios/comercial": { title: "Relatórios Comercial", icon: BarChart3, color: "text-purple-600" },
   "/relatorios/financeiro": { title: "Relatórios Financeiros", icon: BarChart3, color: "text-purple-600" },
