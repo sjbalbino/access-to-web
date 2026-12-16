@@ -2302,7 +2302,8 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
         <div className="space-y-4 min-w-0">
           {(tipo === "vendas" || tipo === "extrato_venda_producao") && (
             <p className="text-sm text-muted-foreground">
-              Inclui vendas sem contrato vinculadas à safra escolhida na nota fiscal.
+              Inclui vendas sem contrato vinculadas à safra escolhida na nota fiscal, listando apenas
+              os produtos da cultura dessa safra (ex.: safra AVEIA BRANCA 2026 traz "AVEIA INDUSTRIA" e "AVEIA BRANCA").
               Notas antigas sem safra aparecem em seção separada, pelo período de emissão.
             </p>
           )}

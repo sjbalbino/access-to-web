@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cfopVendaDireta, ehVendaDireta, lerTodasPaginas, quantidadeVendaKg, safraVendaCompativel, type NotaVendaDireta } from "./vendasDiretasRelatorio";
+import { cfopVendaDireta, ehVendaDireta, lerTodasPaginas, produtoPertenceSafra, quantidadeVendaKg, safraVendaCompativel, type NotaVendaDireta } from "./vendasDiretasRelatorio";
 import { vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -27,6 +27,15 @@ describe("Vendas sem contrato no relatório", () => {
     expect(safraVendaCompativel("soja-2026", "soja-2026")).toBe(true);
     expect(safraVendaCompativel("soja-2025", "soja-2026")).toBe(false);
     expect(safraVendaCompativel(null, "soja-2026")).toBe(true);
+  });
+  it("lista apenas produtos da cultura da safra selecionada", () => {
+    expect(produtoPertenceSafra("AVEIA INDUSTRIA", "AVEIA BRANCA 2026")).toBe(true);
+    expect(produtoPertenceSafra("AVEIA BRANCA", "AVEIA BRANCA 2026")).toBe(true);
+    expect(produtoPertenceSafra("Aveia Branca Indústria", "AVEIA BRANCA 2026")).toBe(true);
+    expect(produtoPertenceSafra("MILHO EM GRAO", "AVEIA BRANCA 2026")).toBe(false);
+    expect(produtoPertenceSafra("SOJA EM GRAO", "AVEIA")).toBe(false);
+    expect(produtoPertenceSafra("", "AVEIA BRANCA 2026")).toBe(true);
+    expect(produtoPertenceSafra("AVEIA INDUSTRIA", "")).toBe(true);
   });
   it("seleciona CFOP de venda e exclui depósito, remessa, compra e devolução", () => {
     for (const cfop of ["5101", "6101", "5102", "7101"]) expect(cfopVendaDireta(cfop)).toBe(true);

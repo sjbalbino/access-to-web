@@ -54,6 +54,39 @@ export function safraVendaCompativel(safraNota: string | null, safraSelecionada?
   return !safraNota || !safraSelecionada || safraNota === safraSelecionada;
 }
 
+// Palavras que aparecem no nome da cultura/safra mas não identificam o produto
+// (ex.: "AVEIA BRANCA 2026" -> só "AVEIA" e "BRANCA" identificam a cultura).
+const PALAVRAS_NEUTRAS = new Set([
+  "SAFRA", "SAFRAS", "SAFRINHA", "INDUSTRIA", "INDUSTRIAL", "SEMENTE", "SEMENTES",
+  "IRRIGADO", "IRRIGADA", "SEQUEIRO", "SEQUEIRA", "VERDE", "SECO", "SECA",
+  "GRAO", "GRAOS", "TIPO", "CULTURA", "PRODUCAO", "ORGANICO", "ORGANICA",
+  "TRANSGENICO", "TRANSGENICA", "CONVENCIONAL", "RR", "BT", "DE", "DA", "DO",
+]);
+
+export function normalizarTexto(valor: string | null | undefined): string {
+  return (valor || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+}
+
+/**
+ * Diz se o produto da nota pertence à cultura/safra selecionada.
+ * Ex.: safra "AVEIA BRANCA 2026" aceita "AVEIA INDUSTRIA" e "AVEIA BRANCA".
+ * Sem informação suficiente (produto ou cultura vazios) não descarta a linha.
+ */
+export function produtoPertenceSafra(
+  produto: string | null | undefined,
+  culturaOuSafra: string | null | undefined,
+): boolean {
+  const p = normalizarTexto(produto);
+  const c = normalizarTexto(culturaOuSafra);
+  if (!p || !c) return true;
+  if (p.includes(c)) return true;
+  const tokens = c.split(" ").filter(t => t.length >= 3 && !PALAVRAS_NEUTRAS.has(t) && !/^\d+$/.test(t));
+  if (!tokens.length) return true;
+  return tokens.some(t => p.includes(t));
+}
+
 export function cfopVendaDireta(cfop: string | null): boolean {
   return /^[56](101|102|103|104|105|106|116|117|118|119|120)$|^7(101|102|105|106|127)$/.test(cfop || "");
 }
@@ -78,8 +111,12 @@ export async function lerTodasPaginas<T>(ler: (offset: number) => PromiseLike<{ 
 
 export async function carregarVendasDiretas(filtros: FiltrosVendasDiretas): Promise<VendaDiretaRow[]> {
   const { data: safra, error: erroSafra } = await supabase.from("safras")
-    .select("tenant_id").eq("id", filtros.safraId).single();
+    .select("tenant_id, nome, cultura:cultura_id(nome)").eq("id", filtros.safraId).single();
   if (erroSafra || !safra?.tenant_id) throw new Error(erroSafra?.message || "Safra não encontrada.");
+  // Só entram produtos que pertencem à cultura/safra escolhida
+  // (ex.: safra AVEIA BRANCA 2026 -> "AVEIA INDUSTRIA" e "AVEIA BRANCA").
+  const rotulosSafra = [((safra as any)?.cultura?.nome as string | null) || null, safra.nome || null]
+    .filter((r): r is string => !!r && r.trim().length > 0);
   const notas = await lerTodasPaginas((offset) => {
     let query = supabase.from("notas_fiscais")
       .select("id, numero, serie, status, operacao, finalidade, remessa_venda_id, info_complementar, data_emissao, dest_nome, cliente_fornecedor_id, inscricao_produtor_id, dest_cpf_cnpj, safra_id")
@@ -132,6 +169,9 @@ export async function carregarVendasDiretas(filtros: FiltrosVendasDiretas): Prom
     for (const item of itens) {
       const nota = porId.get(item.nota_fiscal_id);
       if (!nota || !cfopVendaDireta(item.cfop)) continue;
+      const nomeProduto = item.descricao || item.produto?.nome || "";
+      // Descarta itens de outra cultura (ex.: MILHO numa safra de AVEIA).
+      if (rotulosSafra.length && !rotulosSafra.some(r => produtoPertenceSafra(nomeProduto, r))) continue;
       const quantidade = Number(item.quantidade) || 0;
       rows.push({
         nota_id: nota.id, safra_id: nota.safra_id, numero: `NF-e ${nota.numero ?? "-"}/${nota.serie ?? "-"}`,

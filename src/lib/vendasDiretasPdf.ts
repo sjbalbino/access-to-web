@@ -21,12 +21,13 @@ function desenharGrupo(doc: jsPDF, rows: VendaDiretaRow[], periodo: string, comS
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.text(`${comSafra ? "Safra selecionada" : "Safra não informada"}. Período de emissão: ${periodo}.`, 14, 40);
+  doc.text("Somente produtos da cultura da safra selecionada.", 14, 44);
   const numero = (v: number) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(v);
   const kg = (v: number) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(Math.round(v));
   const dinheiro = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
   autoTable(doc, {
-    startY: 44,
-    margin: { top: 44, bottom: 16 },
+    startY: 48,
+    margin: { top: 48, bottom: 16 },
     didDrawPage: () => { desenharCabecalhoBrand(doc); },
     head: [["NF-e/Série", "Data", "Vendedor / IE", "Comprador", "Produto", "Qtd / Un.", "Peso (kg)", "Valor produtos"]],
     body: [
