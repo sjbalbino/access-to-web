@@ -4,15 +4,12 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  BarChart3, FileText, Wheat, ShoppingCart, PieChart, TrendingUp,
-  Truck, Package, MapPin, Warehouse, Users, ClipboardList, DollarSign, LucideIcon,
-} from "lucide-react";
+import { BarChart3, FileText, Wheat, ShoppingCart, PieChart, TrendingUp, Truck, Package, MapPin, Warehouse, Users, ClipboardList, DollarSign, ReceiptText, type LucideIcon } from "lucide-react";
 import { RelatorioDialog } from "@/components/relatorios/RelatorioDialog";
 import { ControlePlacasDialog } from "@/components/relatorios/ControlePlacasDialog";
 
 type TipoRelatorio =
-  | "extrato" | "extrato_movimentacao" | "resumo_produtor" | "colheitas" | "colheita_diaria" | "entrega_variedade" | "resumo_colheita_lavoura" | "custos_lavoura" | "extrato_depositos" | "vendas"
+  | "extrato" | "extrato_movimentacao" | "resumo_produtor" | "colheitas" | "colheita_diaria" | "entrega_variedade" | "resumo_colheita_lavoura" | "custos_lavoura" | "extrato_depositos" | "vendas" | "vendas_sem_contrato"
   | "extrato_venda_producao" | "demonstrativo_gerencial" | "dre" | "bens_moveis"
   | "saldo_disponivel" | "depositos_geral" | "resumo_local" | "extrato_cf" | "controle_placas";
 
@@ -89,9 +86,12 @@ const GRUPOS: Grupo[] = [
     secao: "comercial",
     titulo: "Comercial",
     cards: [
-      { tipo: "vendas", titulo: "Relatório de Vendas", descricao: "Contratos e vendas diretas por NF-e",
-        detalhe: "Contratos, quantidades, valores, carregado e saldo pendente, com seção de vendas sem contrato.",
+      { tipo: "vendas", titulo: "Relatório de Vendas (com contrato)", descricao: "Contratos de venda por comprador",
+        detalhe: "Contratos, quantidades, valores, carregado e saldo pendente, agrupados por comprador.",
         icon: ShoppingCart, iconBg: "bg-info/10", iconColor: "text-info", primario: true },
+      { tipo: "vendas_sem_contrato", titulo: "Relatório de Vendas Sem Contrato", descricao: "Vendas diretas por NF-e",
+        detalhe: "Notas fiscais de venda autorizadas sem contrato vinculado, com vendedor/IE, comprador, produto, peso e valor. Somente produtos da cultura da safra selecionada.",
+        icon: ReceiptText, iconBg: "bg-info/10", iconColor: "text-info", primario: true },
       { tipo: "extrato_venda_producao", titulo: "Extrato Venda da Produção", descricao: "Vendas por vendedor (sócio/IE)",
         detalhe: "Agrupado por Vendedor -> Comprador -> Tipo, com sacos, tonelada, valor, remessa e saldo. Inclui vendas diretas por NF-e.",
         icon: FileText, iconBg: "bg-info/10", iconColor: "text-info", primario: true },

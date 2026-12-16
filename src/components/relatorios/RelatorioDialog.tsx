@@ -63,10 +63,11 @@ import {
 } from "@/lib/relatoriosEstoque";
 
 import { captureNextRelatorio, cancelPendingCapture, setPendingSheets, type RelatorioPayload, type RelatorioSheet } from "@/lib/relatorioViewer";
+import { gerarVendasSemContratoPdf } from "@/lib/vendasDiretasPdf";
 import { loadPdfBrand } from "@/lib/pdfBrand";
 import { PreviewRelatorioDialog } from "./PreviewRelatorioDialog";
 
-export type TipoRelatorio = "extrato" | "extrato_movimentacao" | "resumo_produtor" | "colheitas" | "colheita_diaria" | "entrega_variedade" | "resumo_colheita_lavoura" | "custos_lavoura" | "extrato_depositos" | "vendas" | "extrato_venda_producao" | "demonstrativo_gerencial" | "dre" | "bens_moveis" | "saldo_disponivel" | "depositos_geral" | "resumo_local" | "extrato_cf";
+export type TipoRelatorio = "extrato" | "extrato_movimentacao" | "resumo_produtor" | "colheitas" | "colheita_diaria" | "entrega_variedade" | "resumo_colheita_lavoura" | "custos_lavoura" | "extrato_depositos" | "vendas" | "vendas_sem_contrato" | "extrato_venda_producao" | "demonstrativo_gerencial" | "dre" | "bens_moveis" | "saldo_disponivel" | "depositos_geral" | "resumo_local" | "extrato_cf";
 
 /** Opções do filtro "Tipo de operação" do Extrato do Produtor / Movimentação. */
 const OPERACOES_EXTRATO: { value: string; label: string; ops: ExtratoMovRow["operacao"][] }[] = [
@@ -240,7 +241,8 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
     resumo_colheita_lavoura: "Resumo da Colheita por Lavoura",
     custos_lavoura: "Custos da Lavoura",
     extrato_depositos: "Extrato de Depósitos por Produtor",
-    vendas: "Relatório de Vendas",
+    vendas: "Relatório de Vendas (com contrato)",
+    vendas_sem_contrato: "Relatório de Vendas Sem Contrato",
     extrato_venda_producao: "Extrato Venda da Produção",
 
     demonstrativo_gerencial: "Demonstrativo Gerencial",
@@ -279,6 +281,7 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
 
 
       else if (tipo === "vendas") await gerarVendas();
+      else if (tipo === "vendas_sem_contrato") await gerarVendasSemContrato();
       else if (tipo === "extrato_venda_producao") await gerarExtratoVendaProducao();
       else if (tipo === "demonstrativo_gerencial") await gerarDemonstrativo();
       else if (tipo === "dre") await gerarDre();
@@ -1895,8 +1898,7 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
     if (dataInicial) query = query.gte("data_contrato", dataInicial);
     if (dataFinal) query = query.lte("data_contrato", dataFinal);
     const contratos = await lerTodasPaginas(offset => query.order("numero").order("id").range(offset, offset + 499));
-    const vendasDiretas = await obterVendasDiretas();
-    if (!contratos?.length && !vendasDiretas.length) { toast({ title: "Sem dados", description: "Nenhum contrato ou venda direta encontrado." }); return; }
+    if (!contratos?.length) { toast({ title: "Sem dados", description: "Nenhum contrato de venda encontrado para os filtros." }); return; }
     const mapped: RelContratoVenda[] = await Promise.all((contratos || []).map(async (c: any) => {
       const remessas = await lerTodasPaginas(offset => supabase.from("remessas_venda").select("id, kg_remessa").eq("contrato_venda_id", c.id || "").neq("status", "cancelada").order("id").range(offset, offset + 499));
       const total_carregado_kg = remessas?.reduce((s, r) => s + (Number(r.kg_remessa) || 0), 0) || 0;
@@ -1908,8 +1910,25 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
       name: "Vendas",
       header: ["Nº", "Data", "Comprador", "Produto", "Qtd (kg)", "Preço/kg", "Valor Total", "Carregado (kg)", "Saldo (kg)"],
       rows: mapped.map(m => [m.numero ?? "", m.data_contrato ?? "", m.comprador_nome ?? "", m.produto_nome ?? "", m.quantidade_kg ?? 0, m.preco_kg ?? 0, m.valor_total ?? 0, m.total_carregado_kg ?? 0, m.saldo_kg ?? 0]),
-    }, planilhaVendasDiretas(vendasDiretas)]);
-    gerarRelatorioVendasPdf(mapped, `Safra: ${safra?.nome || "-"}`, { orientacao: vendasOrientacao, tamanho: vendasTamanho, vendasDiretas, periodoDiretas: periodoVendasDiretas() });
+    }]);
+    gerarRelatorioVendasPdf(mapped, `Safra: ${safra?.nome || "-"}`, { orientacao: vendasOrientacao, tamanho: vendasTamanho });
+  };
+
+  /**
+   * Relatório de Vendas Sem Contrato — notas fiscais de venda autorizadas
+   * sem vínculo com contrato, apenas produtos da cultura da safra escolhida.
+   */
+  const gerarVendasSemContrato = async () => {
+    if (!safraId) { toast({ title: "Filtro obrigatório", description: "Selecione a safra.", variant: "destructive" }); return; }
+    const vendasDiretas = await obterVendasDiretas();
+    if (!vendasDiretas.length) { toast({ title: "Sem dados", description: "Nenhuma venda sem contrato encontrada para os filtros." }); return; }
+    const safra = safras?.find(s => s.id === safraId);
+    setPendingSheets([planilhaVendasDiretas(vendasDiretas)]);
+    gerarVendasSemContratoPdf(
+      vendasDiretas,
+      `Safra: ${safra?.nome || "-"}  •  Período: ${periodoVendasDiretas()}`,
+      { orientacao: vendasOrientacao, tamanho: vendasTamanho, periodo: periodoVendasDiretas() },
+    );
   };
 
   /**
@@ -2300,7 +2319,20 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
         </DialogHeader>
 
         <div className="space-y-4 min-w-0">
-          {(tipo === "vendas" || tipo === "extrato_venda_producao") && (
+          {tipo === "vendas" && (
+            <p className="text-sm text-muted-foreground">
+              Somente contratos de venda da safra selecionada, com quantidade, valor, carregado e saldo.
+              As vendas por NF-e sem contrato têm um relatório próprio.
+            </p>
+          )}
+          {tipo === "vendas_sem_contrato" && (
+            <p className="text-sm text-muted-foreground">
+              Notas fiscais de venda autorizadas sem contrato vinculado, listando apenas os produtos da
+              cultura dessa safra (ex.: safra AVEIA BRANCA 2026 traz "AVEIA INDUSTRIA" e "AVEIA BRANCA").
+              Notas antigas sem safra aparecem em seção separada, pelo período de emissão.
+            </p>
+          )}
+          {tipo === "extrato_venda_producao" && (
             <p className="text-sm text-muted-foreground">
               Inclui vendas sem contrato vinculadas à safra escolhida na nota fiscal, listando apenas
               os produtos da cultura dessa safra (ex.: safra AVEIA BRANCA 2026 traz "AVEIA INDUSTRIA" e "AVEIA BRANCA").
@@ -2434,7 +2466,7 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
           )}
 
           {/* Orientação e Tamanho da Página - vendas / extrato_depositos / extrato_movimentacao */}
-          {(tipo === "extrato" || tipo === "vendas" || tipo === "extrato_venda_producao" || tipo === "extrato_depositos" || tipo === "extrato_movimentacao") && (
+          {(tipo === "extrato" || tipo === "vendas" || tipo === "vendas_sem_contrato" || tipo === "extrato_venda_producao" || tipo === "extrato_depositos" || tipo === "extrato_movimentacao") && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0">
                 <Label>Orientação</Label>
@@ -2549,7 +2581,7 @@ export function RelatorioDialog({ tipo, open, onOpenChange }: Props) {
           )}
 
           {/* Comprador - vendas */}
-          {(tipo === "vendas" || tipo === "extrato_venda_producao") && (
+          {(tipo === "vendas" || tipo === "vendas_sem_contrato" || tipo === "extrato_venda_producao") && (
             <div className="min-w-0">
               <Label>Comprador</Label>
               <ComboboxFilter
