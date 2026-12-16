@@ -75,17 +75,24 @@ export function gerarAnaliseSafraPdf(analise: AnaliseSafra): void {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       margin: { left: 10, right: 10, top: 46, bottom: 16 },
       didDrawPage: () => desenharCabecalhoBrand(doc),
-      head: [["Evolução mensal", "Plantio (ha)", "Colheita (sacas)", "Venda (sacas)", "Receita (R$)"]],
+      head: [["Evolução mensal", "Plantio (ha)", "Colheita (sacas)", "Venda (sacas)", "Receita (R$)", "Custo (R$)"]],
       body: analise.serieMensal.map((m) => [
         m.label,
         numero(m.plantioHa, 1),
         numero(m.colheitaSacas, 0),
         numero(m.vendaSacas, 0),
         moeda(m.vendaValor),
+        moeda(m.custoValor),
       ]),
       styles: { fontSize: 8, cellPadding: 1.4 },
       headStyles: { fillColor: [22, 101, 52] },
-      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+      columnStyles: {
+        1: { halign: "right" },
+        2: { halign: "right" },
+        3: { halign: "right" },
+        4: { halign: "right" },
+        5: { halign: "right" },
+      },
     });
   }
 
@@ -189,8 +196,15 @@ export function planilhasAnaliseSafra(analise: AnaliseSafra): RelatorioSheet[] {
     },
     {
       name: "Evolução mensal",
-      header: ["Mês", "Plantio (ha)", "Colheita (sacas)", "Venda (sacas)", "Receita (R$)"],
-      rows: analise.serieMensal.map((m) => [m.label, m.plantioHa, m.colheitaSacas, m.vendaSacas, m.vendaValor]),
+      header: ["Mês", "Plantio (ha)", "Colheita (sacas)", "Venda (sacas)", "Receita (R$)", "Custo (R$)"],
+      rows: analise.serieMensal.map((m) => [
+        m.label,
+        m.plantioHa,
+        m.colheitaSacas,
+        m.vendaSacas,
+        m.vendaValor,
+        m.custoValor,
+      ]),
     },
     {
       name: "Lavouras",

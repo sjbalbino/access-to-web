@@ -11,12 +11,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSafras } from "@/hooks/useSafras";
-import { useAnaliseSafra } from "@/hooks/useAnaliseSafra";
+import { useAnaliseSafra, useComparativoSafras } from "@/hooks/useAnaliseSafra";
 import { AnaliseSafraKpis } from "@/components/analise-safra/AnaliseSafraKpis";
+import { AnaliseSafraFunil } from "@/components/analise-safra/AnaliseSafraFunil";
 import { AnaliseSafraGraficos } from "@/components/analise-safra/AnaliseSafraGraficos";
+import { AnaliseSafraGraficosFinanceiros } from "@/components/analise-safra/AnaliseSafraGraficosFinanceiros";
 import { AnaliseSafraTabelas } from "@/components/analise-safra/AnaliseSafraTabelas";
+import { AnaliseSafraComparativo } from "@/components/analise-safra/AnaliseSafraComparativo";
 import { gerarAnaliseSafraPdf, planilhasAnaliseSafra } from "@/lib/analiseSafraPdf";
 import { captureNextRelatorio, cancelPendingCapture, type RelatorioPayload } from "@/lib/relatorioViewer";
 import { PreviewRelatorioDialog } from "@/components/relatorios/PreviewRelatorioDialog";
@@ -48,6 +52,15 @@ export default function AnaliseSafra() {
     () => safras?.find((s: any) => s.id === safraId),
     [safras, safraId],
   );
+
+  // Comparativo: até 6 safras mais recentes (inclui a selecionada).
+  const idsComparativo = useMemo(() => {
+    const lista = (safras || []).map((s: any) => s.id as string);
+    const base = lista.slice(0, 6);
+    return safraId && !base.includes(safraId) ? [safraId, ...base].slice(0, 6) : base;
+  }, [safras, safraId]);
+
+  const { data: comparativo, isLoading: carregandoComparativo } = useComparativoSafras(idsComparativo);
 
   const gerarRelatorio = async () => {
     if (!analise) {
@@ -156,8 +169,35 @@ export default function AnaliseSafra() {
       ) : (
         <div className="space-y-6">
           <AnaliseSafraKpis kpis={analise.kpis} />
-          <AnaliseSafraGraficos analise={analise} />
-          <AnaliseSafraTabelas analise={analise} />
+          <AnaliseSafraFunil analise={analise} />
+
+          <Tabs defaultValue="producao" className="w-full">
+            <TabsList className="w-full sm:w-auto flex-wrap h-auto">
+              <TabsTrigger value="producao">Produção</TabsTrigger>
+              <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
+              <TabsTrigger value="detalhamento">Detalhamento</TabsTrigger>
+              <TabsTrigger value="comparativo">Comparativo de safras</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="producao" className="mt-4">
+              <AnaliseSafraGraficos analise={analise} />
+            </TabsContent>
+
+            <TabsContent value="financeiro" className="mt-4">
+              <AnaliseSafraGraficosFinanceiros analise={analise} />
+            </TabsContent>
+
+            <TabsContent value="detalhamento" className="mt-4">
+              <AnaliseSafraTabelas analise={analise} />
+            </TabsContent>
+
+            <TabsContent value="comparativo" className="mt-4">
+              <AnaliseSafraComparativo
+                dados={comparativo || []}
+                carregando={carregandoComparativo}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
       )}
 

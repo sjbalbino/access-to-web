@@ -16,6 +16,7 @@ export interface SerieMensalAnalise {
   colheitaSacas: number;
   vendaSacas: number;
   vendaValor: number;
+  custoValor: number;
 }
 
 export interface LavouraAnalise {
@@ -114,6 +115,7 @@ interface ColheitaRow {
 
 interface AplicacaoRow {
   controle_lavoura_id: string | null;
+  data_aplicacao: string | null;
   tipo: string | null;
   valor_total: number | null;
 }
@@ -223,7 +225,7 @@ export async function carregarAnaliseSafra(safraId: string): Promise<AnaliseSafr
       paginar<AplicacaoRow>((offset) =>
         supabase
           .from("aplicacoes")
-          .select("id, controle_lavoura_id, tipo, valor_total")
+          .select("id, controle_lavoura_id, data_aplicacao, tipo, valor_total")
           .in("controle_lavoura_id", controleIds)
           .order("id")
           .range(offset, offset + 499),
@@ -345,6 +347,7 @@ export async function carregarAnaliseSafra(safraId: string): Promise<AnaliseSafr
       colheitaSacas: 0,
       vendaSacas: 0,
       vendaValor: 0,
+      custoValor: 0,
     };
     meses.set(chave, novo);
     return novo;
@@ -352,7 +355,15 @@ export async function carregarAnaliseSafra(safraId: string): Promise<AnaliseSafr
 
   plantios.forEach((p) => {
     const k = mesChave(p.data_plantio);
-    if (k) garantirMes(k).plantioHa += num(p.area_plantada);
+    if (!k) return;
+    const mes = garantirMes(k);
+    mes.plantioHa += num(p.area_plantada);
+    mes.custoValor += num(p.valor_total);
+  });
+  aplicacoes.forEach((a) => {
+    const k = mesChave(a.data_aplicacao);
+    if (!k) return;
+    garantirMes(k).custoValor += num(a.valor_total);
   });
   colheitas.forEach((c) => {
     const k = mesChave(c.data_colheita);
@@ -511,4 +522,45 @@ export async function carregarAnaliseSafra(safraId: string): Promise<AnaliseSafr
     compradores,
     alertas,
   };
+}
+
+export interface ResumoSafraComparativo {
+  safraId: string;
+  nome: string;
+  cultura: string | null;
+  areaHa: number;
+  sacas: number;
+  produtividadeScHa: number | null;
+  custoTotal: number;
+  custoSaca: number | null;
+  receita: number;
+  precoMedioSaca: number | null;
+  margemBruta: number;
+  margemHa: number | null;
+  percentualVendido: number;
+}
+
+/** Consolida o resumo de várias safras para o comparativo gerencial. */
+export async function carregarComparativoSafras(safraIds: string[]): Promise<ResumoSafraComparativo[]> {
+  const unicos = Array.from(new Set(safraIds.filter(Boolean)));
+  const resultados = await Promise.all(unicos.map((id) => carregarAnaliseSafra(id).catch(() => null)));
+
+  return resultados
+    .filter((a): a is AnaliseSafra => !!a)
+    .map((a) => ({
+      safraId: a.safra.id,
+      nome: a.safra.nome,
+      cultura: a.safra.cultura,
+      areaHa: a.kpis.areaPlantadaHa,
+      sacas: a.kpis.sacas,
+      produtividadeScHa: a.kpis.produtividadeScHa,
+      custoTotal: a.kpis.custoTotal,
+      custoSaca: a.kpis.custoSaca,
+      receita: a.kpis.receitaRealizada,
+      precoMedioSaca: a.kpis.precoMedioSaca,
+      margemBruta: a.kpis.margemBruta,
+      margemHa: a.kpis.margemHa,
+      percentualVendido: a.kpis.percentualVendido,
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
 }
