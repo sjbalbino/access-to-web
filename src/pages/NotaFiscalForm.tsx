@@ -39,7 +39,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { ArrowLeft, FileText, AlertCircle, Plus, Pencil, Trash2, Save, Send, Loader2, CheckCircle2, XCircle, Download, Check, ChevronRight, ChevronLeft, Package, Truck, CreditCard, FileEdit, User, Building2, Calculator, Banknote, Link2 } from "lucide-react";
+import { ArrowLeft, FileText, AlertCircle, Plus, Pencil, Trash2, Save, Send, Loader2, CheckCircle2, XCircle, Download, Check, ChevronRight, ChevronLeft, Package, Truck, CreditCard, FileEdit, User, Building2, Calculator, Banknote, Link2, RefreshCw } from "lucide-react";
 import { useNotasFiscais, useNotaFiscalItens, NotaFiscalInsert, NotaFiscalItemInsert } from "@/hooks/useNotasFiscais";
 import { useCfops } from "@/hooks/useCfops";
 import { useSafras } from "@/hooks/useSafras";
@@ -59,6 +59,7 @@ import { useFocusNfe } from "@/hooks/useFocusNfe";
 import { ValidacaoIbsCbsDialog } from "@/components/notas-fiscais/ValidacaoIbsCbsDialog";
 import { DetalhesErrosSefaz } from "@/components/notas-fiscais/DetalhesErrosSefaz";
 import { useFocusNfeVerificarEmpresa } from "@/hooks/useFocusNfeVerificarEmpresa";
+import { useNotaFiscalLock } from "@/hooks/useNotaFiscalLock";
 import type { NotaFiscalData, NotaFiscalItemData } from "@/lib/focusNfeMapper";
 import { CurrencyInput, formatBrazilianNumber } from "@/components/ui/currency-input";
 import { QuantityInput, formatBrazilianQuantity } from "@/components/ui/quantity-input";
@@ -234,11 +235,33 @@ export default function NotaFiscalForm() {
   );
 
   const existingNota = isEditing ? notasFiscais.find((n) => n.id === id) : null;
-  
+
+  // Bloqueio de edição concorrente: garante que dois operadores não editem a
+  // mesma nota ao mesmo tempo e traz o status ATUAL do banco (a lista em cache
+  // pode estar desatualizada — foi assim que uma nota autorizada voltou para
+  // rascunho quando outro operador salvou por cima).
+  const notaId = id ?? null;
+  const lock = useNotaFiscalLock(notaId, isEditing);
+  const statusAtualBanco = lock.statusAtual;
+  const statusEfetivo = (statusAtualBanco || existingNota?.status || "").toLowerCase();
+  const bloqueadoPorOutro = !!notaId && !lock.carregando && !!lock.bloqueadoPorNome && !lock.bloqueadoPorMim;
+
   // Verificar se a nota está autorizada (readonly mode)
-  const isAuthorized = existingNota?.status === "autorizada" || existingNota?.status === "autorizado";
-  const isCancelled = existingNota?.status === "cancelada" || existingNota?.status === "cancelado";
-  const isReadOnly = isAuthorized || isCancelled;
+  const isAuthorized = statusEfetivo === "autorizada" || statusEfetivo === "autorizado";
+  const isCancelled = statusEfetivo === "cancelada" || statusEfetivo === "cancelado";
+  const isReadOnly = isAuthorized || isCancelled || bloqueadoPorOutro;
+
+  // Se o banco já mostra a nota como autorizada/cancelada e a lista em cache
+  // ainda diz "rascunho", recarrega a lista para a tela e o menu ficarem certos.
+  useEffect(() => {
+    if (!statusAtualBanco || !existingNota) return;
+    const cache = (existingNota.status || "").toLowerCase();
+    const banco = statusAtualBanco.toLowerCase();
+    const normaliza = (s: string) => (s === "autorizado" ? "autorizada" : s === "cancelado" ? "cancelada" : s);
+    if (normaliza(cache) !== normaliza(banco)) {
+      queryClient.invalidateQueries({ queryKey: ["notas-fiscais"] });
+    }
+  }, [statusAtualBanco, existingNota, queryClient]);
 
   const [formData, setFormData] = useState({
     emitente_id: "",
@@ -684,9 +707,9 @@ export default function NotaFiscalForm() {
    * status: "rascunho" e a nota autorizada reaparecia como rascunho na lista.
    */
   const statusParaSalvar = (): string => {
-    const atual = (existingNota?.status || "").toLowerCase();
+    const atual = statusEfetivo;
     if (["autorizada", "autorizado", "cancelada", "cancelado", "processando", "denegada"].includes(atual)) {
-      return existingNota!.status as string;
+      return statusAtualBanco || existingNota?.status || "rascunho";
     }
     return "rascunho";
   };
@@ -696,6 +719,8 @@ export default function NotaFiscalForm() {
     if (isAutoSaving) return;
     // Nota autorizada/cancelada é somente leitura — não regravar nada
     if (isReadOnly) return;
+    // Outro operador está com a nota aberta — não gravar por cima
+    if (bloqueadoPorOutro) return;
     
     const inscricao = inscricoesSocio.find((i) => i.id === data.inscricao_produtor_id);
     const emitenteAuto = inscricao?.emitente_id ? emitentes.find((e) => e.id === inscricao.emitente_id) : null;
@@ -817,6 +842,10 @@ export default function NotaFiscalForm() {
   };
 
   const handleSaveDraft = async () => {
+    if (bloqueadoPorOutro) {
+      toast.error(`Esta NF-e está sendo editada por ${lock.bloqueadoPorNome}. Aguarde a liberação.`);
+      return;
+    }
     if (!formData.natureza_operacao) {
       toast.error("Natureza da operação é obrigatória");
       return;
@@ -876,6 +905,19 @@ export default function NotaFiscalForm() {
   const handleEmitirNfe = async () => {
     if (!id || itens.length === 0) {
       toast.error("Salve o rascunho e adicione itens antes de emitir");
+      return;
+    }
+
+    // Revalida o bloqueio/status no banco antes de transmitir: se outro
+    // operador já autorizou ou está editando a nota, não emitimos de novo.
+    await lock.recarregar();
+    if (bloqueadoPorOutro) {
+      toast.error(`Esta NF-e está sendo editada por ${lock.bloqueadoPorNome}. Aguarde a liberação.`);
+      return;
+    }
+    if (statusEfetivo !== "rascunho") {
+      toast.error(`Esta NF-e não está mais em rascunho (status atual: ${statusAtualBanco || statusEfetivo}).`);
+      queryClient.invalidateQueries({ queryKey: ["notas-fiscais"] });
       return;
     }
 
@@ -3226,8 +3268,35 @@ export default function NotaFiscalForm() {
           />
         </div>
 
+        {/* Banner de bloqueio: outro operador está com esta nota aberta */}
+        {bloqueadoPorOutro && (
+          <Alert className="border-orange-500 bg-orange-50 dark:bg-orange-950">
+            <AlertCircle className="h-4 w-4 text-orange-600" />
+            <AlertTitle className="text-orange-700 dark:text-orange-400">
+              NF-e em edição por {lock.bloqueadoPorNome}
+            </AlertTitle>
+            <AlertDescription className="text-orange-700 dark:text-orange-300 space-y-2">
+              <p>
+                Esta nota está aberta para edição por outro operador
+                {lock.bloqueadoDesde
+                  ? ` desde ${new Date(lock.bloqueadoDesde).toLocaleString("pt-BR")}`
+                  : ""}
+                . Para evitar que duas pessoas alterem a mesma nota ao mesmo tempo, a tela está em
+                modo somente leitura e nenhuma gravação será feita.
+              </p>
+              <p className="text-xs">
+                O bloqueio é liberado automaticamente quando o outro operador sai da nota ou após
+                3 minutos sem atividade.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void lock.recarregar()}>
+                <RefreshCw className="h-4 w-4 mr-1" /> Verificar novamente
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Banner de Alerta para NFe Autorizada/Cancelada */}
-        {isReadOnly && (
+        {isReadOnly && !bloqueadoPorOutro && (
           <Alert variant={isCancelled ? "destructive" : "default"} className={cn(
             isCancelled ? "" : "border-amber-500 bg-amber-50 dark:bg-amber-950"
           )}>
@@ -3251,11 +3320,11 @@ export default function NotaFiscalForm() {
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Status:</span>
                 <Badge variant={
-                  existingNota.status === "autorizada" ? "default" :
-                  existingNota.status === "rejeitada" || existingNota.status === "cancelada" || existingNota.status === "erro_autorizacao" ? "destructive" :
+                  statusEfetivo === "autorizada" ? "default" :
+                  statusEfetivo === "rejeitada" || statusEfetivo === "cancelada" || statusEfetivo === "erro_autorizacao" ? "destructive" :
                   "secondary"
                 }>
-                  {existingNota.status}
+                  {statusAtualBanco || existingNota.status}
                 </Badge>
                 {existingNota.numero && (
                   <span className="text-sm font-medium ml-2">
@@ -3453,15 +3522,17 @@ export default function NotaFiscalForm() {
                 </Button>
                 {(() => {
                   const emitente = emitentes.find((e) => e.id === formData.emitente_id);
-                  const canEmit = isEditing && itens.length > 0 && emitente?.api_configurada && existingNota?.status === "rascunho";
+                  const canEmit = isEditing && itens.length > 0 && emitente?.api_configurada && statusEfetivo === "rascunho" && !bloqueadoPorOutro;
 
                   // Motivo explícito do bloqueio (o botão cinza sem explicação confundia o usuário)
                   const motivo: string | null = canEmit
                     ? null
-                    : !isEditing
-                      ? "Salve o rascunho antes de emitir."
-                      : existingNota?.status !== "rascunho"
-                        ? "Esta nota não está mais em rascunho (já emitida, cancelada ou em processamento)."
+                    : bloqueadoPorOutro
+                      ? `Esta NF-e está sendo editada por ${lock.bloqueadoPorNome}.`
+                      : !isEditing
+                        ? "Salve o rascunho antes de emitir."
+                        : statusEfetivo !== "rascunho"
+                          ? "Esta nota não está mais em rascunho (já emitida, cancelada ou em processamento)."
                         : itens.length === 0
                           ? "Adicione pelo menos um item à nota."
                           : !formData.emitente_id

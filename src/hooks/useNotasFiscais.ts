@@ -84,6 +84,10 @@ export interface NotaFiscal {
   volumes_peso_liquido: number | null;
   created_at: string;
   updated_at: string;
+  /** Operador que está com a nota aberta para edição (bloqueio de concorrência). */
+  editando_por?: string | null;
+  editando_por_nome?: string | null;
+  editando_desde?: string | null;
   cfop?: {
     id: string;
     codigo: string;
@@ -163,6 +167,10 @@ export function useNotasFiscais() {
 
   const { data: notasFiscais = [], isLoading, error } = useQuery({
     queryKey: ["notas-fiscais"],
+    // A lista se atualiza sozinha a cada 30s: quando outro operador autoriza,
+    // cancela ou abre uma nota para edição, a tela de quem está com ela aberta
+    // (ou a listagem) reflete o estado real sem precisar recarregar a página.
+    refetchInterval: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("notas_fiscais")

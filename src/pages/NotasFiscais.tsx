@@ -31,7 +31,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Trash2, Download, XCircle, FileText, FileEdit, RotateCcw, Mail, Ban, RefreshCw, Send, AlertCircle, Copy, FileSearch, ChevronDown, ChevronUp, ChevronRight, ChevronsDown, ChevronsUp, MoreHorizontal } from "lucide-react";
+import { Plus, Search, Eye, Trash2, Download, XCircle, FileText, FileEdit, RotateCcw, Mail, Ban, RefreshCw, Send, AlertCircle, Copy, FileSearch, ChevronDown, ChevronUp, ChevronRight, ChevronsDown, ChevronsUp, MoreHorizontal, Pencil } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -838,6 +838,15 @@ export default function NotasFiscais() {
                             >
                               {getStatusLabel(nota.status)}
                             </Badge>
+                            {nota.editando_por_nome && nota.editando_desde &&
+                              Date.now() - new Date(nota.editando_desde).getTime() < 3 * 60 * 1000 && (
+                                <div className="mt-1 flex items-center gap-1 text-[10px] leading-tight text-orange-600 dark:text-orange-400 max-w-[220px]">
+                                  <Pencil className="h-3 w-3 shrink-0" />
+                                  <span className="truncate" title={`Em edição por ${nota.editando_por_nome}`}>
+                                    Em edição por {nota.editando_por_nome}
+                                  </span>
+                                </div>
+                              )}
                             {(nota.status === "cancelado" || nota.status === "cancelada") && ((nota as any).cancelado_por_nome || (nota as any).cancelado_em) && (
                               <div className="mt-1 text-[10px] leading-tight text-muted-foreground max-w-[220px]">
                                 <div>
