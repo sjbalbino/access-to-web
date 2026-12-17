@@ -575,6 +575,11 @@ export default function NotaFiscalForm() {
     const produto = produtos.find((p) => p.id === produtoId);
     if (produto) {
       const unidade = unidadesMedida.find((u) => u.id === produto.unidade_medida_id);
+      // Reforma Tributária: o cadastro do produto é a classificação fiscal do item.
+      // Se o produto tem CST/cClassTrib/alíquota de IBS/CBS, eles devem vir para o item
+      // (antes o padrão do emitente "000" sobrescrevia e o IBS/CBS não era puxado).
+      const cstIbsProduto = produto.cst_ibs || (produto.cclass_trib_ibs ? produto.cclass_trib_ibs.slice(0, 3) : null);
+      const cstCbsProduto = produto.cst_cbs || (produto.cclass_trib_cbs ? produto.cclass_trib_cbs.slice(0, 3) : null);
       setItemFormData((prev) => ({
         ...prev,
         produto_id: produtoId,
@@ -583,7 +588,15 @@ export default function NotaFiscalForm() {
         ncm: produto.ncm || "",
         unidade: unidade?.sigla || unidade?.codigo || "UN",
         valor_unitario: produto.preco_venda || produto.preco_custo || 0,
+        ...(cstIbsProduto ? { cst_ibs: cstIbsProduto } : {}),
+        ...(cstCbsProduto ? { cst_cbs: cstCbsProduto } : {}),
+        ...(produto.cclass_trib_ibs ? { cclass_trib_ibs: produto.cclass_trib_ibs } : {}),
+        ...(produto.cclass_trib_cbs ? { cclass_trib_cbs: produto.cclass_trib_cbs } : {}),
+        ...(produto.aliquota_ibs ? { aliq_ibs: produto.aliquota_ibs } : {}),
+        ...(produto.aliquota_cbs ? { aliq_cbs: produto.aliquota_cbs } : {}),
       }));
+      // Permite que o cálculo automático rode de novo com os dados do produto
+      setImpostosEditadosManualmente(false);
     }
   };
 
@@ -1188,9 +1201,20 @@ export default function NotaFiscalForm() {
     const defaultIbs = emitente?.aliq_ibs_padrao || 0;
     const defaultCbs = emitente?.aliq_cbs_padrao || 0;
     const defaultIs = emitente?.aliq_is_padrao || 0;
+    const defaultCstIbs = emitente?.cst_ibs_padrao || "000";
+    const defaultCstCbs = emitente?.cst_cbs_padrao || "000";
 
     if (item) {
       setSelectedItem(item);
+      // Se o item foi salvo com o CST genérico "000" (padrão antigo do emitente) mas o
+      // produto tem classificação própria de IBS/CBS, o cadastro do produto prevalece.
+      const produtoDoItem = produtos.find((p) => p.id === item.produto_id);
+      const cstIbsProduto = produtoDoItem?.cst_ibs
+        || (produtoDoItem?.cclass_trib_ibs ? produtoDoItem.cclass_trib_ibs.slice(0, 3) : null);
+      const cstCbsProduto = produtoDoItem?.cst_cbs
+        || (produtoDoItem?.cclass_trib_cbs ? produtoDoItem.cclass_trib_cbs.slice(0, 3) : null);
+      const itemCstIbsGenerico = !item.cst_ibs || item.cst_ibs === "000";
+      const itemCstCbsGenerico = !item.cst_cbs || item.cst_cbs === "000";
       setItemFormData({
         produto_id: item.produto_id || "",
         codigo: item.codigo || "",
@@ -1210,14 +1234,14 @@ export default function NotaFiscalForm() {
         cst_cofins: item.cst_cofins || "01",
         aliq_cofins: item.aliq_cofins ?? 7.6,
         // Reforma Tributária
-        cst_ibs: item.cst_ibs || "000",
-        aliq_ibs: item.aliq_ibs ?? defaultIbs,
-        cst_cbs: item.cst_cbs || "000",
-        aliq_cbs: item.aliq_cbs ?? defaultCbs,
+        cst_ibs: (itemCstIbsGenerico && cstIbsProduto) ? cstIbsProduto : (item.cst_ibs || defaultCstIbs),
+        aliq_ibs: item.aliq_ibs || produtoDoItem?.aliquota_ibs || defaultIbs,
+        cst_cbs: (itemCstCbsGenerico && cstCbsProduto) ? cstCbsProduto : (item.cst_cbs || defaultCstCbs),
+        aliq_cbs: item.aliq_cbs || produtoDoItem?.aliquota_cbs || defaultCbs,
         cst_is: item.cst_is || "000",
         aliq_is: item.aliq_is ?? defaultIs,
-        cclass_trib_ibs: item.cclass_trib_ibs || "",
-        cclass_trib_cbs: item.cclass_trib_cbs || "",
+        cclass_trib_ibs: item.cclass_trib_ibs || produtoDoItem?.cclass_trib_ibs || "",
+        cclass_trib_cbs: item.cclass_trib_cbs || produtoDoItem?.cclass_trib_cbs || "",
       });
       // Item existente: considera os impostos como já definidos pelo usuário
       setImpostosEditadosManualmente(true);
@@ -1241,10 +1265,10 @@ export default function NotaFiscalForm() {
         aliq_pis: 1.65,
         cst_cofins: "01",
         aliq_cofins: 7.6,
-        // Reforma Tributária - usar alíquotas padrão do emitente
-        cst_ibs: "000",
+        // Reforma Tributária - usar CST/alíquotas padrão do emitente
+        cst_ibs: defaultCstIbs,
         aliq_ibs: defaultIbs,
-        cst_cbs: "000",
+        cst_cbs: defaultCstCbs,
         aliq_cbs: defaultCbs,
         cst_is: "000",
         aliq_is: defaultIs,
@@ -1273,13 +1297,35 @@ export default function NotaFiscalForm() {
     const pisTributa = CST_PIS_COFINS_TRIBUTADOS.includes(itemFormData.cst_pis || "");
     const cofinsTributa = CST_PIS_COFINS_TRIBUTADOS.includes(itemFormData.cst_cofins || "");
     const icmsTributa = CST_ICMS_TRIBUTADOS.includes(itemFormData.cst_icms || "");
-    const ibsTributa = cstIbsCbsTemTributacao(itemFormData.cst_ibs);
-    const cbsTributa = cstIbsCbsTemTributacao(itemFormData.cst_cbs);
+
+    // Reforma Tributária: se o item ficou com o CST genérico "000" (padrão antigo do
+    // emitente) mas o produto tem classificação própria de IBS/CBS, o cadastro do
+    // produto prevalece — é ele que carrega o enquadramento fiscal correto do item.
+    const produtoDoItem = produtos.find((p) => p.id === itemFormData.produto_id);
+    const cstIbsProduto = produtoDoItem?.cst_ibs
+      || (produtoDoItem?.cclass_trib_ibs ? produtoDoItem.cclass_trib_ibs.slice(0, 3) : null);
+    const cstCbsProduto = produtoDoItem?.cst_cbs
+      || (produtoDoItem?.cclass_trib_cbs ? produtoDoItem.cclass_trib_cbs.slice(0, 3) : null);
+    const cstIbsFinal = (!itemFormData.cst_ibs || itemFormData.cst_ibs === "000")
+      ? (cstIbsProduto || itemFormData.cst_ibs || "000")
+      : itemFormData.cst_ibs;
+    const cstCbsFinal = (!itemFormData.cst_cbs || itemFormData.cst_cbs === "000")
+      ? (cstCbsProduto || itemFormData.cst_cbs || "000")
+      : itemFormData.cst_cbs;
+    const cclassTribIbsFinal = itemFormData.cclass_trib_ibs || produtoDoItem?.cclass_trib_ibs || "";
+    const cclassTribCbsFinal = itemFormData.cclass_trib_cbs || produtoDoItem?.cclass_trib_cbs || "";
+
+    const ibsTributa = cstIbsCbsTemTributacao(cstIbsFinal);
+    const cbsTributa = cstIbsCbsTemTributacao(cstCbsFinal);
     const aliqPisFinal = pisTributa ? (itemFormData.aliq_pis ?? 0) : 0;
     const aliqCofinsFinal = cofinsTributa ? (itemFormData.aliq_cofins ?? 0) : 0;
     const aliqIcmsFinal = icmsTributa ? (itemFormData.aliq_icms ?? 0) : 0;
-    const aliqIbsFinal = ibsTributa ? (itemFormData.aliq_ibs ?? 0) : 0;
-    const aliqCbsFinal = cbsTributa ? (itemFormData.aliq_cbs ?? 0) : 0;
+    const aliqIbsFinal = ibsTributa
+      ? (itemFormData.aliq_ibs || produtoDoItem?.aliquota_ibs || 0)
+      : 0;
+    const aliqCbsFinal = cbsTributa
+      ? (itemFormData.aliq_cbs || produtoDoItem?.aliquota_cbs || 0)
+      : 0;
     const itemData = {
       nota_fiscal_id: id,
       numero_item: selectedItem ? selectedItem.numero_item : itens.length + 1,
@@ -1307,11 +1353,11 @@ export default function NotaFiscalForm() {
       aliq_cofins: aliqCofinsFinal,
       valor_cofins: Number((base * (aliqCofinsFinal / 100)).toFixed(2)),
       // Reforma Tributária (IBS, CBS, IS)
-      cst_ibs: itemFormData.cst_ibs || null,
+      cst_ibs: cstIbsFinal || null,
       base_ibs: ibsTributa ? base : 0,
       aliq_ibs: aliqIbsFinal,
       valor_ibs: Number((base * (aliqIbsFinal / 100)).toFixed(2)),
-      cst_cbs: itemFormData.cst_cbs || null,
+      cst_cbs: cstCbsFinal || null,
       base_cbs: cbsTributa ? base : 0,
       aliq_cbs: aliqCbsFinal,
       valor_cbs: Number((base * (aliqCbsFinal / 100)).toFixed(2)),
@@ -1319,8 +1365,8 @@ export default function NotaFiscalForm() {
       base_is: base,
       aliq_is: itemFormData.aliq_is ?? 0,
       valor_is: Number((base * ((itemFormData.aliq_is ?? 0) / 100)).toFixed(2)),
-      cclass_trib_ibs: ibsTributa ? (itemFormData.cclass_trib_ibs || null) : null,
-      cclass_trib_cbs: cbsTributa ? (itemFormData.cclass_trib_cbs || null) : null,
+      cclass_trib_ibs: ibsTributa ? (cclassTribIbsFinal || null) : null,
+      cclass_trib_cbs: cbsTributa ? (cclassTribCbsFinal || null) : null,
     } as any;
 
     if (selectedItem) {

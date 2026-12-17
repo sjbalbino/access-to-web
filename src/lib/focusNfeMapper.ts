@@ -558,10 +558,11 @@ function formatClassTrib6Digits(classTrib: string | null | undefined): string | 
 function defaultClassTribIbsCbs(cst: string | null | undefined): string | undefined {
   const cstFormatado = formatCst3Digits(cst);
   if (!cstFormatado) return undefined;
-  // Fallback genérico "000001" — garante que o grupo IBS/CBS seja emitido no XML
-  // (sem cClassTrib a Focus não gera o grupo e a DANFE não destaca IBS/CBS).
-  // O ideal é cadastrar cClassTrib específico por produto (tab. NT 2025.002).
-  return "000001";
+  // Só o CST 000 aceita o cClassTrib genérico "000001" (tributação integral).
+  // Para os demais CSTs o código precisa começar pelo próprio CST (ex.: 200036),
+  // senão a SEFAZ rejeita por incompatibilidade entre CST e cClassTrib.
+  if (cstFormatado === "000") return "000001";
+  return undefined;
 }
 
 /**

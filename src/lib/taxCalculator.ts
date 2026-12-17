@@ -160,6 +160,18 @@ function resolveCclassTrib(cst: string, cclassTrib: string | null | undefined): 
 }
 
 /**
+ * Deriva o CST (3 dígitos) a partir do cClassTrib (6 dígitos).
+ * Ex.: "200036" → "200". Usado quando o produto tem a classificação
+ * tributária cadastrada mas o CST ficou em branco.
+ */
+function cstDeCclassTrib(cclassTrib: string | null | undefined): string | null {
+  if (!cclassTrib) return null;
+  const limpo = cclassTrib.replace(/\D/g, "");
+  if (limpo.length < 3) return null;
+  return limpo.slice(0, 3);
+}
+
+/**
  * Verifica se o CFOP é interestadual (começa com 6)
  */
 function isInterestadual(cfop: string): boolean {
@@ -277,21 +289,27 @@ export function calculateTaxes(input: TaxCalculatorInput): TaxCalculatorOutput {
   // ========== IBS/CBS/IS (Reforma Tributária) ==========
   // CST e cClassTrib não devem depender do flag histórico do CFOP, pois esse cadastro
   // pode estar desativado em operações antigas/importadas mesmo com CST/cClass válidos.
-  // IBS - prioridade: Emitente → CFOP → Produto
-  resultado.cstIbs = input.cstIbsPadraoEmitente || input.cstIbsPadrao || input.produtoCstIbs || "000";
+  //
+  // Prioridade: Produto → Emitente → CFOP.
+  // O cadastro do PRODUTO é a classificação fiscal específica do item (ex.: gado
+  // "VACAS ACIMA DE 36 MESES" com CST 200 / cClassTrib 200036). Antes o padrão do
+  // emitente ("000") vencia e o IBS/CBS do produto nunca chegava ao item da nota.
+  const cstIbsProduto = input.produtoCstIbs || cstDeCclassTrib(input.produtoCclassTribIbs);
+  resultado.cstIbs = cstIbsProduto || input.cstIbsPadraoEmitente || input.cstIbsPadrao || "000";
   resultado.cclassTribIbs = resolveCclassTrib(resultado.cstIbs, input.produtoCclassTribIbs);
   if (cstIbsCbsTemTributacao(resultado.cstIbs)) {
     resultado.baseIbs = input.valorTotal;
-    resultado.aliqIbs = resolveAliquotaTributada(input.aliqIbsPadrao, input.produtoAliqIbs);
+    resultado.aliqIbs = resolveAliquotaTributada(input.produtoAliqIbs, input.aliqIbsPadrao);
     resultado.valorIbs = Number(((resultado.baseIbs * resultado.aliqIbs) / 100).toFixed(2));
   }
 
-  // CBS - prioridade: Emitente → CFOP → Produto
-  resultado.cstCbs = input.cstCbsPadraoEmitente || input.cstCbsPadrao || input.produtoCstCbs || "000";
+  // CBS - prioridade: Produto → Emitente → CFOP
+  const cstCbsProduto = input.produtoCstCbs || cstDeCclassTrib(input.produtoCclassTribCbs);
+  resultado.cstCbs = cstCbsProduto || input.cstCbsPadraoEmitente || input.cstCbsPadrao || "000";
   resultado.cclassTribCbs = resolveCclassTrib(resultado.cstCbs, input.produtoCclassTribCbs);
   if (cstIbsCbsTemTributacao(resultado.cstCbs)) {
     resultado.baseCbs = input.valorTotal;
-    resultado.aliqCbs = resolveAliquotaTributada(input.aliqCbsPadrao, input.produtoAliqCbs);
+    resultado.aliqCbs = resolveAliquotaTributada(input.produtoAliqCbs, input.aliqCbsPadrao);
     resultado.valorCbs = Number(((resultado.baseCbs * resultado.aliqCbs) / 100).toFixed(2));
   }
 
