@@ -12,6 +12,7 @@ import {
   XCircle,
   Trash2,
   MessageCircle,
+  RefreshCw,
 } from "lucide-react";
 
 export type TipoDownloadNfe = "xml" | "danfe" | "xml_cancelamento" | "cce_pdf" | "cce_xml";
@@ -42,6 +43,8 @@ export interface NotaFiscalAcoesHandlers {
   onCancelar: () => void;
   onConsultarRejeicao: () => void;
   onCorrigirReenviar: () => void;
+  /** Sincroniza o status da nota com a SEFAZ (útil quando a nota foi autorizada mas ficou como rascunho) */
+  onConsultarStatus?: () => void;
   onExcluir: () => void;
   consultaLoading?: boolean;
 }
@@ -154,6 +157,23 @@ export function buildNotaFiscalAcoes(
         group: "primary",
       }
     );
+  }
+
+  // Rascunho/processando: permite sincronizar com a SEFAZ. É o caminho para
+  // recuperar notas que foram autorizadas no provedor mas ficaram gravadas
+  // como rascunho no banco (ex.: falha de atualização após a autorização).
+  if (!isAutorizada && !isCancelada && h.onConsultarStatus) {
+    acoes.push({
+      key: "consultar-status",
+      label: "Consultar status na SEFAZ",
+      icon: RefreshCw,
+      iconClass: "text-sky-600 dark:text-sky-400",
+      buttonClass:
+        "text-sky-600 hover:text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950",
+      onClick: h.onConsultarStatus,
+      group: "primary",
+      disabled: h.consultaLoading,
+    });
   }
 
   if (isAutorizada) {

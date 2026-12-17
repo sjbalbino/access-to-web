@@ -309,6 +309,9 @@ export function useFocusNfe() {
 
       if (data.jaAutorizada) {
         setStatus("autorizada");
+        // A nota já estava autorizada no provedor: recarrega a lista para que o
+        // status gravado no banco apareça na tela (antes ficava como rascunho).
+        invalidateNfeRelatedQueries();
         toast.info("Esta NF-e já está autorizada", {
           description: "Nenhum novo envio foi feito. Atualizando o status da nota.",
         });

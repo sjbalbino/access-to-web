@@ -101,6 +101,20 @@ const STATUS_OPTIONS = [
   { value: "cancelada", label: "Cancelada" },
 ];
 
+/**
+ * Normaliza o status da NF-e para um grupo único.
+ * O banco guarda tanto "autorizado" (retorno da Focus/SEFAZ) quanto "autorizada"
+ * (retorno da ACBr/Unimake). Sem normalizar, filtrar por "Autorizada" escondia
+ * as notas gravadas como "autorizado" — a nota aparecia como rascunho na lista.
+ */
+const normalizarStatus = (status: string | null | undefined): string => {
+  const v = (status || "").toLowerCase().trim();
+  if (v === "autorizado" || v === "autorizada") return "autorizada";
+  if (v === "cancelado" || v === "cancelada") return "cancelada";
+  if (v === "rejeitado" || v === "rejeitada" || v === "erro_autorizacao") return "rejeitada";
+  return v;
+};
+
 const getStatusBadgeVariant = (status: string | null) => {
   switch (status) {
     case "autorizado":
@@ -278,6 +292,43 @@ export default function NotasFiscais() {
 
 
 
+  /**
+   * Sincroniza o status da nota com o provedor/SEFAZ.
+   * Serve para recuperar notas que foram autorizadas mas ficaram gravadas como
+   * rascunho (falha de gravação após a autorização ou auto-save sobrescrevendo
+   * o status). A consulta regrava status, chave, protocolo e datas no banco.
+   */
+  const handleConsultarStatus = async (nota: any) => {
+    const ref = nota.uuid_api || nota.chave_acesso;
+    if (!ref) {
+      toast.error("Esta nota ainda não foi transmitida à SEFAZ", {
+        description:
+          "Não há referência de envio gravada. Abra a nota e clique em Emitir NF-e para transmiti-la.",
+      });
+      return;
+    }
+    const result = await focusNfe.consultarNfe(ref, nota.id);
+    if (!result.success) {
+      toast.error("Não foi possível consultar a nota", { description: result.error });
+      return;
+    }
+    const d = (result.data || {}) as Record<string, any>;
+    const st = normalizarStatus(d.status);
+    if (st === "autorizada") {
+      toast.success("NF-e autorizada — status atualizado na lista", {
+        description: d.chave_nfe ? `Chave: ${d.chave_nfe}` : undefined,
+      });
+    } else if (st === "rejeitada") {
+      toast.error("NF-e rejeitada pela SEFAZ", {
+        description: d.mensagem_sefaz || d.motivo_status || "Consulte o motivo da rejeição.",
+      });
+    } else {
+      toast.info(`Status na SEFAZ: ${d.status || "sem retorno"}`, {
+        description: "A lista foi atualizada com o status retornado.",
+      });
+    }
+  };
+
   const handleDuplicar = async (nota: any) => {
     try {
       // Busca completa da NF-e original
@@ -394,7 +445,8 @@ export default function NotasFiscais() {
       numeroNotaRaw === "" ||
       digits(String(nota.numero ?? "")).includes(numeroNotaRaw);
 
-    const matchesStatus = statusFilter === "todos" || nota.status === statusFilter;
+    const matchesStatus =
+      statusFilter === "todos" || normalizarStatus(nota.status) === normalizarStatus(statusFilter);
     const matchesEmitente = emitenteFilter === "todos" || nota.emitente_id === emitenteFilter;
     const matchesCce = !somenteCce || notaTemCce(nota as any);
     return matchesSearch && matchesNumeroNota && matchesStatus && matchesEmitente && matchesCce;
@@ -486,6 +538,7 @@ export default function NotasFiscais() {
       onCartaCorrecao: () => { setSelectedNota(nota); setIsCartaCorrecaoDialogOpen(true); },
       onCancelar: () => { setSelectedNota(nota); setIsCancelDialogOpen(true); },
       onConsultarRejeicao: () => handleConsultarRejeicao(nota),
+      onConsultarStatus: () => handleConsultarStatus(nota),
       onCorrigirReenviar: () => navigate(`/notas-fiscais/${nota.id}`),
       onExcluir: () => {
         setSelectedNota(nota);

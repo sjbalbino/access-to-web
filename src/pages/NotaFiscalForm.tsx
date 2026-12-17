@@ -677,9 +677,25 @@ export default function NotaFiscalForm() {
     }
   };
 
+  /**
+   * Status que o salvamento de rascunho pode gravar.
+   * Uma nota já autorizada/cancelada/em processamento NUNCA volta para "rascunho":
+   * antes, qualquer auto-save (ex.: ao trocar o destinatário) regravava
+   * status: "rascunho" e a nota autorizada reaparecia como rascunho na lista.
+   */
+  const statusParaSalvar = (): string => {
+    const atual = (existingNota?.status || "").toLowerCase();
+    if (["autorizada", "autorizado", "cancelada", "cancelado", "processando", "denegada"].includes(atual)) {
+      return existingNota!.status as string;
+    }
+    return "rascunho";
+  };
+
   // Auto-save draft function
   const autoSaveDraft = async (data: typeof formData) => {
     if (isAutoSaving) return;
+    // Nota autorizada/cancelada é somente leitura — não regravar nada
+    if (isReadOnly) return;
     
     const inscricao = inscricoesSocio.find((i) => i.id === data.inscricao_produtor_id);
     const emitenteAuto = inscricao?.emitente_id ? emitentes.find((e) => e.id === inscricao.emitente_id) : null;
@@ -723,7 +739,7 @@ export default function NotaFiscalForm() {
         tipo_pagamento: data.tipo_pagamento,
         info_complementar: data.info_complementar,
         observacoes: data.observacoes,
-        status: "rascunho",
+        status: statusParaSalvar(),
         total_produtos: totals.totalProdutos,
         total_nota: totals.totalNota,
         total_icms: totals.totalIcms,
@@ -833,7 +849,7 @@ export default function NotaFiscalForm() {
         dest_ie: cleanDigits(formData.dest_ie, 14),
         dest_telefone: cleanDigits(formData.dest_telefone, 14),
         dest_cep: cleanCep(formData.dest_cep),
-        status: "rascunho",
+        status: statusParaSalvar(),
         total_produtos: totals.totalProdutos,
         total_nota: totals.totalNota,
         total_icms: totals.totalIcms,

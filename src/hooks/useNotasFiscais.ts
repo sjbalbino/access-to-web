@@ -229,6 +229,22 @@ export function useNotasFiscais() {
 
   const updateNotaFiscal = useMutation({
     mutationFn: async ({ id, ...nota }: NotaFiscalUpdate & { id: string }) => {
+      // Proteção: uma nota já autorizada/cancelada/em processamento NUNCA pode
+      // voltar para "rascunho". Sem isso, um auto-save do formulário (ex.: ao
+      // trocar o destinatário) sobrescrevia o status e a nota autorizada
+      // reaparecia como rascunho na listagem.
+      if (nota.status === "rascunho") {
+        const { data: atual } = await supabase
+          .from("notas_fiscais")
+          .select("status")
+          .eq("id", id)
+          .maybeSingle();
+        const st = String((atual as { status?: string | null } | null)?.status ?? "").toLowerCase();
+        if (["autorizada", "autorizado", "cancelada", "cancelado", "processando", "denegada"].includes(st)) {
+          delete (nota as { status?: string }).status;
+        }
+      }
+
       const { data, error } = await supabase
         .from("notas_fiscais")
         .update(nota)
