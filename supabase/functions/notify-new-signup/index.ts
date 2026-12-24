@@ -63,33 +63,41 @@ serve(async (req) => {
       console.error("[notify-new-signup] e-mail usuário falhou:", e);
     }
 
-    // E-mail 2: aviso aos admins (todos com role=admin)
+    // E-mail 2: aviso aos admins (role=admin) e aos super administradores
     const { data: adminRoles } = await admin
       .from("user_roles").select("user_id").eq("role", "admin");
     const adminIds = (adminRoles || []).map((r: any) => r.user_id);
 
+    const destinatarios = new Map<string, string>();
     if (adminIds.length > 0) {
       const { data: adminProfiles } = await admin
         .from("profiles").select("email, nome").in("id", adminIds);
-
       for (const ap of adminProfiles || []) {
-        if (!ap.email) continue;
-        try {
-          await admin.functions.invoke("send-transactional-email", {
-            body: {
-              templateName: "cadastro-recebido-admin",
-              recipientEmail: ap.email,
-              idempotencyKey: `signup-admin-${user_id}-${ap.email}`,
-              templateData: {
-                adminNome: ap.nome || "",
-                usuarioNome,
-                usuarioEmail,
-              },
+        if (ap.email) destinatarios.set(ap.email.toLowerCase(), ap.nome || "");
+      }
+    }
+    const { data: superProfiles } = await admin
+      .from("profiles").select("email, nome").eq("is_super_admin_original", true);
+    for (const sp of superProfiles || []) {
+      if (sp.email) destinatarios.set(sp.email.toLowerCase(), sp.nome || "");
+    }
+
+    for (const [emailAdmin, nomeAdmin] of destinatarios) {
+      try {
+        await admin.functions.invoke("send-transactional-email", {
+          body: {
+            templateName: "cadastro-recebido-admin",
+            recipientEmail: emailAdmin,
+            idempotencyKey: `signup-admin-${user_id}-${emailAdmin}`,
+            templateData: {
+              adminNome: nomeAdmin,
+              usuarioNome,
+              usuarioEmail,
             },
-          });
-        } catch (e) {
-          console.error("[notify-new-signup] e-mail admin falhou:", e);
-        }
+          },
+        });
+      } catch (e) {
+        console.error("[notify-new-signup] e-mail admin falhou:", e);
       }
     }
 

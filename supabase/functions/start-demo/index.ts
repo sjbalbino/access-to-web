@@ -112,6 +112,35 @@ serve(async (req) => {
       mensagem: "Acessou o ambiente de demonstração", origem: "demo",
     });
 
+    // Avisa os super administradores por e-mail que alguém está testando o sistema.
+    // (O aviso no painel é criado automaticamente pelo trigger em leads_portal.)
+    try {
+      const { data: supers } = await admin
+        .from("profiles").select("email, nome").eq("is_super_admin_original", true);
+      for (const s of supers || []) {
+        if (!s.email) continue;
+        try {
+          await admin.functions.invoke("send-transactional-email", {
+            body: {
+              templateName: "aviso-superadmin",
+              recipientEmail: s.email,
+              idempotencyKey: `demo-aviso-${Date.now()}-${s.email}`,
+              templateData: {
+                adminNome: s.nome || "",
+                tipo: "demo",
+                nome, email, telefone, empresa,
+                mensagem: "Acessou o ambiente de demonstração",
+              },
+            },
+          });
+        } catch (e) {
+          console.error("[start-demo] e-mail super admin falhou:", e);
+        }
+      }
+    } catch (e) {
+      console.error("[start-demo] busca de super admins falhou:", e);
+    }
+
     const tenantId = await ensureTenant(admin);
     const password = randomPassword();
 

@@ -8,6 +8,7 @@ import { Wheat } from "lucide-react";
 import { loadPdfBrand } from "@/lib/pdfBrand";
 import { AssistenteWidget } from "@/components/assistente/AssistenteWidget";
 import { DemoBanner } from "./DemoBanner";
+import { AvisosSuperAdmin } from "./AvisosSuperAdmin";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -36,7 +37,9 @@ export function AppLayout({ children }: AppLayoutProps) {
               </div>
               <TenantBadge compact />
             </div>
-            <div className="w-10" />
+            <div className="w-10 flex justify-end">
+              <AvisosSuperAdmin />
+            </div>
           </header>
 
           {/* Desktop Top Bar: Tenant + Tabs */}
@@ -46,6 +49,9 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
             <div className="flex-1 min-w-0">
               <TabBar />
+            </div>
+            <div className="flex items-center px-3 border-l border-border shrink-0">
+              <AvisosSuperAdmin />
             </div>
           </div>
 
