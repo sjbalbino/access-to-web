@@ -234,7 +234,8 @@ export function useFocusNfe() {
         if (!dataEmissaoAtual || semHorario) {
           await supabase
             .from("notas_fiscais")
-            .update({ data_emissao: new Date().toISOString() })
+            // Recua 2 minutos: o relógio do navegador pode estar adiantado em relação à SEFAZ
+            .update({ data_emissao: new Date(Date.now() - 2 * 60 * 1000).toISOString() })
             .eq("id", notaFiscalId);
         }
       } catch (e) {

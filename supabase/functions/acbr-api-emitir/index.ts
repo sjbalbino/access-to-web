@@ -4,7 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { assertNotaFiscalTenant, getCallerTenant, tenantErrorResponse } from "../_shared/tenant-guard.ts";
 import { montarErrosApi, normalizarErrosFocus, resumirErros } from "../_shared/nfe-erros.ts";
-import { extrairDatasNfe } from "../_shared/nfe-datas.ts";
+import { dataHoraEmissaoSegura, extrairDatasNfe } from "../_shared/nfe-datas.ts";
 import { montarPayloadAcbr, mensagemErroAcbr } from "../_shared/acbr-nfe-mapper.ts";
 import { acbrAmbienteLabel, acbrFetch, buscarCredenciaisAcbr } from "../_shared/acbr-api.ts";
 
@@ -320,6 +320,10 @@ serve(async (req) => {
     const proximoNumero = numeroReservado > 0 ? numeroReservado : numeroAtual + 1;
     (notaData as Record<string, unknown>).numero = proximoNumero;
     console.log(`Número da NFe: ${proximoNumero} (reservado=${numeroReservado}, numero_atual_nfe=${numeroAtual}, serie=${serieNota})`);
+
+    // Data/hora de emissão SEMPRE gerada no servidor e recuada 2 minutos:
+    // evita a Rejeição 703 quando o relógio do computador do operador está adiantado.
+    (notaData as Record<string, unknown>).data_emissao = dataHoraEmissaoSegura();
 
     console.log("Emitindo NF-e via ACBr API:", notaFiscalId);
     console.log("Referência:", ref);

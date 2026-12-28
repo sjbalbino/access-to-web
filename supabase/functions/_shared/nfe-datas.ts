@@ -79,6 +79,21 @@ export function extrairDatasNfe(
 }
 
 /**
+ * Data/hora de emissão segura para envio à SEFAZ, no formato
+ * `AAAA-MM-DDThh:mm:ss-03:00` (horário de Brasília).
+ *
+ * É sempre calculada no SERVIDOR (relógio sincronizado por NTP) e recuada em
+ * alguns minutos. Isso evita a Rejeição 703 ("Data-Hora de Emissão posterior ao
+ * horário de recebimento"), que acontece quando o relógio do computador do
+ * operador está adiantado em relação ao servidor da SEFAZ.
+ */
+export function dataHoraEmissaoSegura(margemSegundos = 120): string {
+  const agora = new Date(Date.now() - margemSegundos * 1000);
+  const brasilia = new Date(agora.getTime() - 3 * 3600 * 1000);
+  return `${brasilia.toISOString().slice(0, 19)}-03:00`;
+}
+
+/**
  * Extrai dhEmi/dhRecbto do XML autorizado. A consulta da Focus não devolve a
  * data de emissão, então o XML é a única fonte oficial do instante do documento.
  */

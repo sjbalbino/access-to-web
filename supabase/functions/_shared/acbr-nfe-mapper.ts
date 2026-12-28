@@ -1,6 +1,8 @@
 // Converte o payload fiscal "plano" do Sisagro (formato Focus NFe) na árvore
 // infNFe exigida pela ACBr API Nuvem (Nfe.DTO.TNfePedidoEmissao).
 // deno-lint-ignore-file no-explicit-any
+import { dataHoraEmissaoSegura } from "./nfe-datas.ts";
+
 type Admin = any;
 type Rec = Record<string, any>;
 
@@ -318,7 +320,7 @@ export async function montarPayloadAcbr(
         mod: 55,
         serie: num(n.serie, 1),
         nNF: num(n.numero),
-        dhEmi: n.data_emissao || new Date().toISOString(),
+        dhEmi: n.data_emissao || dataHoraEmissaoSegura(),
         tpNF: num(n.tipo_documento, 1),
         idDest: ufDest === "EX" ? 3 : ufDest && ufDest !== ufEmit ? 2 : 1,
         cMunFG: Number(cMunEmit),

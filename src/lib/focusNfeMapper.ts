@@ -177,23 +177,12 @@ export interface FocusNfeItem {
 function formatDateForFocusNfe(dateStr: string | null): string {
   if (!dateStr) return "";
   
-  // Capturar a hora ATUAL e subtrair 2 minutos como margem de segurança
-  const agora = new Date();
-  agora.setMinutes(agora.getMinutes() - 2); // Margem de segurança para evitar erro 703
-  
-  // Calcular o offset de timezone do Brasil (-03:00)
-  // Usar o offset local pode causar problemas se o servidor estiver em outro fuso
-  // Forçar -03:00 que é o fuso padrão de Brasília
-  const hours = String(agora.getHours()).padStart(2, '0');
-  const minutes = String(agora.getMinutes()).padStart(2, '0');
-  const seconds = String(agora.getSeconds()).padStart(2, '0');
-  
-  // Usar a data atual (não a do formulário) para evitar inconsistências
-  const year = agora.getFullYear();
-  const month = String(agora.getMonth() + 1).padStart(2, '0');
-  const day = String(agora.getDate()).padStart(2, '0');
-  
-  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}-03:00`;
+  // Hora atual (UTC) recuada 2 minutos como margem de segurança contra a Rejeição 703.
+  // O cálculo é feito em UTC e convertido para o fuso de Brasília (-03:00), então
+  // não depende do fuso configurado no computador do operador.
+  const agora = new Date(Date.now() - 2 * 60 * 1000);
+  const brasilia = new Date(agora.getTime() - 3 * 3600 * 1000);
+  return `${brasilia.toISOString().slice(0, 19)}-03:00`;
 }
 
 // Mapeamento do indicador de IE do destinatário
