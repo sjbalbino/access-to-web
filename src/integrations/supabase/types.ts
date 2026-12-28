@@ -204,6 +204,52 @@ export type Database = {
           },
         ]
       }
+      avisos_superadmin: {
+        Row: {
+          created_at: string
+          email: string | null
+          empresa: string | null
+          id: string
+          lida: boolean
+          lida_em: string | null
+          mensagem: string | null
+          nome: string | null
+          origem: string | null
+          referencia_id: string | null
+          telefone: string | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          empresa?: string | null
+          id?: string
+          lida?: boolean
+          lida_em?: string | null
+          mensagem?: string | null
+          nome?: string | null
+          origem?: string | null
+          referencia_id?: string | null
+          telefone?: string | null
+          tipo: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          empresa?: string | null
+          id?: string
+          lida?: boolean
+          lida_em?: string | null
+          mensagem?: string | null
+          nome?: string | null
+          origem?: string | null
+          referencia_id?: string | null
+          telefone?: string | null
+          tipo?: string
+        }
+        Relationships: []
+      }
       bancos: {
         Row: {
           ativo: boolean
@@ -1121,6 +1167,11 @@ export type Database = {
           data_pagamento: string
           desconto: number
           documento: string | null
+          estornada: boolean
+          estorno_data: string | null
+          estorno_motivo: string | null
+          estorno_usuario: string | null
+          estorno_usuario_nome: string | null
           extrato_id: string | null
           forma_pagamento: string | null
           id: string
@@ -1144,6 +1195,11 @@ export type Database = {
           data_pagamento?: string
           desconto?: number
           documento?: string | null
+          estornada?: boolean
+          estorno_data?: string | null
+          estorno_motivo?: string | null
+          estorno_usuario?: string | null
+          estorno_usuario_nome?: string | null
           extrato_id?: string | null
           forma_pagamento?: string | null
           id?: string
@@ -1166,6 +1222,11 @@ export type Database = {
           data_pagamento?: string
           desconto?: number
           documento?: string | null
+          estornada?: boolean
+          estorno_data?: string | null
+          estorno_motivo?: string | null
+          estorno_usuario?: string | null
+          estorno_usuario_nome?: string | null
           extrato_id?: string | null
           forma_pagamento?: string | null
           id?: string
@@ -1382,6 +1443,11 @@ export type Database = {
           data_pagamento: string
           desconto: number
           documento: string | null
+          estornada: boolean
+          estorno_data: string | null
+          estorno_motivo: string | null
+          estorno_usuario: string | null
+          estorno_usuario_nome: string | null
           extrato_id: string | null
           forma_pagamento: string | null
           id: string
@@ -1406,6 +1472,11 @@ export type Database = {
           data_pagamento?: string
           desconto?: number
           documento?: string | null
+          estornada?: boolean
+          estorno_data?: string | null
+          estorno_motivo?: string | null
+          estorno_usuario?: string | null
+          estorno_usuario_nome?: string | null
           extrato_id?: string | null
           forma_pagamento?: string | null
           id?: string
@@ -1429,6 +1500,11 @@ export type Database = {
           data_pagamento?: string
           desconto?: number
           documento?: string | null
+          estornada?: boolean
+          estorno_data?: string | null
+          estorno_motivo?: string | null
+          estorno_usuario?: string | null
+          estorno_usuario_nome?: string | null
           extrato_id?: string | null
           forma_pagamento?: string | null
           id?: string
@@ -2828,6 +2904,66 @@ export type Database = {
           },
         ]
       }
+      estornos_financeiros: {
+        Row: {
+          baixa_id: string
+          conta_id: string
+          created_at: string
+          data_estorno: string
+          granja_id: string | null
+          id: string
+          motivo: string
+          revertido_em: string | null
+          revertido_por: string | null
+          revertido_por_nome: string | null
+          tipo: string
+          usuario_id: string | null
+          usuario_nome: string | null
+          valor_estornado: number
+        }
+        ComputedFields: never
+        Insert: {
+          baixa_id: string
+          conta_id: string
+          created_at?: string
+          data_estorno?: string
+          granja_id?: string | null
+          id?: string
+          motivo: string
+          revertido_em?: string | null
+          revertido_por?: string | null
+          revertido_por_nome?: string | null
+          tipo: string
+          usuario_id?: string | null
+          usuario_nome?: string | null
+          valor_estornado?: number
+        }
+        Update: {
+          baixa_id?: string
+          conta_id?: string
+          created_at?: string
+          data_estorno?: string
+          granja_id?: string | null
+          id?: string
+          motivo?: string
+          revertido_em?: string | null
+          revertido_por?: string | null
+          revertido_por_nome?: string | null
+          tipo?: string
+          usuario_id?: string | null
+          usuario_nome?: string | null
+          valor_estornado?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estornos_financeiros_granja_id_fkey"
+            columns: ["granja_id"]
+            isOneToOne: false
+            referencedRelation: "granjas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       extratos_bancarios: {
         Row: {
           conciliado: boolean | null
@@ -3805,6 +3941,9 @@ export type Database = {
           dest_telefone: string | null
           dest_tipo: string | null
           dest_uf: string | null
+          editando_desde: string | null
+          editando_por: string | null
+          editando_por_nome: string | null
           emitente_id: string | null
           erros_api: Json | null
           finalidade: number | null
@@ -3915,6 +4054,9 @@ export type Database = {
           dest_telefone?: string | null
           dest_tipo?: string | null
           dest_uf?: string | null
+          editando_desde?: string | null
+          editando_por?: string | null
+          editando_por_nome?: string | null
           emitente_id?: string | null
           erros_api?: Json | null
           finalidade?: number | null
@@ -4024,6 +4166,9 @@ export type Database = {
           dest_telefone?: string | null
           dest_tipo?: string | null
           dest_uf?: string | null
+          editando_desde?: string | null
+          editando_por?: string | null
+          editando_por_nome?: string | null
           emitente_id?: string | null
           erros_api?: Json | null
           finalidade?: number | null
@@ -6138,6 +6283,8 @@ export type Database = {
         }
         Returns: number
       }
+      nfe_bloquear_edicao: { Args: { p_nota_id: string }; Returns: Json }
+      nfe_liberar_edicao: { Args: { p_nota_id: string }; Returns: undefined }
       proximo_numero_recibo: { Args: { _tenant: string }; Returns: string }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
