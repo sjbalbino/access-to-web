@@ -88,6 +88,7 @@ export function montarEnviNFe(infNFe: Rec, docEmitente: string): { xml: string; 
   // Ordem exata do grupo ide no schema 4.00
   const ideOrdenado: Rec = {
     cUF: ide.cUF, cNF, natOp: ide.natOp, mod: ide.mod ?? 55, serie, nNF, dhEmi,
+    dhSaiEnt: ide.dhSaiEnt,
     tpNF: ide.tpNF, idDest: ide.idDest, cMunFG: ide.cMunFG, tpImp: ide.tpImp ?? 1,
     tpEmis: ide.tpEmis ?? 1, cDV, tpAmb: ide.tpAmb, finNFe: ide.finNFe, indFinal: ide.indFinal,
     indPres: ide.indPres, indIntermed: ide.indIntermed, procEmi: ide.procEmi ?? 0,

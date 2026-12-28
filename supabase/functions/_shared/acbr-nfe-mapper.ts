@@ -321,6 +321,7 @@ export async function montarPayloadAcbr(
         serie: num(n.serie, 1),
         nNF: num(n.numero),
         dhEmi: n.data_emissao || dataHoraEmissaoSegura(),
+        ...(n.data_saida_entrada ? { dhSaiEnt: n.data_saida_entrada } : {}),
         tpNF: num(n.tipo_documento, 1),
         idDest: ufDest === "EX" ? 3 : ufDest && ufDest !== ufEmit ? 2 : 1,
         cMunFG: Number(cMunEmit),

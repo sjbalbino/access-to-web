@@ -24,6 +24,8 @@ export type FocusNfeNotaReferenciada = FocusNfeRefNFe | FocusNfeRefNFP;
 export interface FocusNfeNota {
   natureza_operacao: string;
   data_emissao: string;
+  /** Data/hora de saída (ou entrada) da mercadoria — dhSaiEnt no XML. */
+  data_saida_entrada?: string;
   tipo_documento: number; // 0=Entrada, 1=Saída
   finalidade_emissao: number; // 1=Normal, 2=Complementar, 3=Ajuste, 4=Devolução
   consumidor_final: number; // 0=Normal, 1=Consumidor Final
@@ -209,6 +211,8 @@ function mapCstIcms(cstOriginal: string | null, crt: number | null): string {
 export interface NotaFiscalData {
   id: string;
   data_emissao: string | null;
+  /** Data/hora de saída/entrada informada pelo operador (opcional). */
+  data_saida_entrada?: string | null;
   natureza_operacao: string;
   operacao: number | null; // 0=Entrada, 1=Saída
   finalidade: number | null;
@@ -446,6 +450,7 @@ export async function mapNotaToFocusNfe(
   const focusNota: FocusNfeNota = {
     natureza_operacao: nota.natureza_operacao,
     data_emissao: formatDateForFocusNfe(nota.data_emissao),
+    ...(nota.data_saida_entrada ? { data_saida_entrada: nota.data_saida_entrada } : {}),
     tipo_documento: nota.operacao ?? 1, // Default: Saída
     finalidade_emissao: nota.finalidade ?? 1, // Default: Normal
     consumidor_final: nota.ind_consumidor_final ?? 0,
