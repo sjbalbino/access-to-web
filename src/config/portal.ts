@@ -38,7 +38,7 @@ export const PORTAL_URL = "https://sisagro.app";
 
 export const PORTAL_NOME = "SisAgro";
 export const PORTAL_DESCRICAO_CURTA =
-  "Sistema de gestão agropecuária para cerealistas, armazéns e produtores rurais.";
+  "Sistema de gestão agropecuária para produtores rurais, cerealistas e armazéns de grãos.";
 
 export function whatsappLink(mensagem: string): string | null {
   const numero = PORTAL_CONTATO.whatsapp.replace(/\D/g, "");

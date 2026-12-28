@@ -14,7 +14,7 @@ export default function PortalContato() {
     <PortalLayout>
       <Seo
         title="Solicitar demonstração — SisAgro"
-        description="Fale com nossa equipe e agende uma demonstração do SisAgro para sua cerealista, armazém ou propriedade rural."
+        description="Fale com nossa equipe e agende uma demonstração do SisAgro para sua propriedade rural, cerealista ou armazém."
         path="/contato"
       />
 

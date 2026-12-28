@@ -11,6 +11,7 @@ interface PortalLayoutProps {
 
 const navItems = [
   { label: "Início", path: "/" },
+  { label: "Produtores rurais", path: "/#produtores" },
   { label: "Soluções", path: "/#solucoes" },
   { label: "Indicadores", path: "/indicadores" },
   { label: "Contato", path: "/contato" },
@@ -141,8 +142,9 @@ export function PortalLayout({ children }: PortalLayoutProps) {
               <span className="font-bold text-foreground">{PORTAL_NOME}</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Gestão completa para cerealistas, armazéns de grãos e produtores rurais:
-              recebimento, depósito, comercialização, fiscal e financeiro em um só lugar.
+              Gestão completa para produtores rurais, cerealistas e armazéns de grãos:
+              lavoura, custos, recebimento, depósito, comercialização, fiscal e financeiro
+              em um só lugar.
             </p>
           </div>
 

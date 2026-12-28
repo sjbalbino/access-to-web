@@ -120,10 +120,10 @@ export function LeadForm() {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="lead-porte">Volume operado / nº de produtores atendidos</Label>
+        <Label htmlFor="lead-porte">Área plantada / volume operado</Label>
         <Input
           id="lead-porte"
-          placeholder="Ex.: 40 produtores, 300 mil sacas por safra"
+          placeholder="Ex.: 800 hectares de soja e milho, 60 mil sacas por safra"
           value={form.qtd_produtores}
           onChange={(e) => set("qtd_produtores")(e.target.value)}
           maxLength={40}

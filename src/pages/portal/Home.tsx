@@ -14,6 +14,10 @@ import {
   CheckCircle2,
   Sprout,
   FileInput,
+  Tractor,
+  TrendingUp,
+  Wallet,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalLayout } from "@/components/portal/PortalLayout";
@@ -24,6 +28,33 @@ import { DemoAccessDialog } from "@/components/portal/DemoAccessDialog";
 import { useCotacoesAtuais, useUltimaColetaCotacoes } from "@/hooks/useCotacoes";
 import { PORTAL_NOME, PORTAL_URL } from "@/config/portal";
 import heroImg from "@/assets/portal-hero.jpg";
+
+const publicoProdutor = [
+  {
+    icon: Sprout,
+    titulo: "Custo por lavoura e por safra",
+    texto:
+      "Lance plantio, aplicações, adubação, colheita e despesas. O sistema calcula o custo por hectare e por saca, mostrando o que realmente dá lucro em cada talhão.",
+  },
+  {
+    icon: TrendingUp,
+    titulo: "Produtividade e resultado",
+    texto:
+      "Acompanhe produtividade por lavoura, variedade e safra, compare anos e veja a margem da produção depois de descontos de umidade e impurezas.",
+  },
+  {
+    icon: Wallet,
+    titulo: "Financeiro da propriedade",
+    texto:
+      "Contas a pagar e a receber, contratos de venda, compras de insumos, fluxo de caixa e rateio entre sócios — tudo separado por safra e por cultura.",
+  },
+  {
+    icon: ClipboardList,
+    titulo: "Fiscal sem dor de cabeça",
+    texto:
+      "Emita NF-e de venda da produção, controle remessas e romaneios, importe XML de compras e acompanhe rejeições da SEFAZ com orientação de correção.",
+  },
+];
 
 const modulos = [
   {
@@ -110,7 +141,7 @@ const diferenciais = [
     icon: Smartphone,
     titulo: "Funciona no celular",
     texto:
-      "Interface responsiva pensada para uso na balança, no armazém e no escritório, sem instalar nada.",
+      "Interface responsiva pensada para uso na lavoura, na balança, no armazém e no escritório, sem instalar nada.",
   },
   {
     icon: CloudCog,
@@ -122,19 +153,18 @@ const diferenciais = [
     icon: Users,
     titulo: "Feito com quem opera",
     texto:
-      "Regras fiscais e de depósito construídas junto a cerealistas e produtores, seguindo a prática real do dia a dia.",
+      "Regras fiscais, de lavoura e de depósito construídas junto a produtores rurais e cerealistas, seguindo a prática real do dia a dia.",
   },
 ];
 
 const beneficios = [
   "Custo da lavoura rastreado do plantio até a venda da produção",
+  "Produtividade e margem por talhão, variedade e safra",
   "Saldo de depósito confiável por produtor e inscrição estadual",
   "Entrada de nota por XML: estoque e contas a pagar sem digitação",
   "Emissão fiscal sem retrabalho e com rastreamento de rejeições da SEFAZ",
   "Fechamento de safra e apuração de IR com relatórios prontos",
-  "Menos planilhas: uma única base para produção, fiscal e financeiro",
 ];
-
 
 export default function PortalHome() {
   const { data: cotacoes, isLoading } = useCotacoesAtuais();
@@ -144,12 +174,11 @@ export default function PortalHome() {
     .map((slug) => cotacoes?.find((c) => c.slug === slug))
     .filter((c): c is NonNullable<typeof c> => !!c);
 
-
   return (
     <PortalLayout>
       <Seo
-        title="SisAgro — Sistema de gestão para cerealistas e produtores rurais"
-        description="Do plantio à colheita, depósito de grãos, contratos e remessas, NF-e, entrada por XML e financeiro. Com indicadores diários do mercado agrícola."
+        title="SisAgro — Sistema de gestão para produtores rurais e cerealistas"
+        description="Gestão completa para produtores rurais: custo de lavoura, plantio à colheita, produtividade, comercialização, NF-e, entrada por XML e financeiro. Também atende cerealistas e armazéns de grãos."
         path="/"
         jsonLd={{
           "@context": "https://schema.org",
@@ -159,7 +188,7 @@ export default function PortalHome() {
           operatingSystem: "Web",
           url: PORTAL_URL,
           description:
-            "Sistema de gestão agropecuária para cerealistas, armazéns de grãos e produtores rurais.",
+            "Sistema de gestão agropecuária para produtores rurais, cerealistas e armazéns de grãos.",
         }}
       />
 
@@ -177,15 +206,17 @@ export default function PortalHome() {
         <div className="relative container max-w-6xl px-4 py-20 md:py-28">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary mb-5">
-              Gestão agropecuária na nuvem
+              <Tractor className="h-3.5 w-3.5" />
+              Gestão para produtores rurais e cerealistas
             </span>
             <h1 className="text-3xl md:text-5xl font-bold text-foreground leading-tight mb-5">
-              Do recebimento na balança à nota fiscal autorizada, em um só sistema
+              Do plantio à venda da produção, o sistema feito para o produtor rural
             </h1>
             <p className="text-base md:text-lg text-muted-foreground mb-7">
-              O {PORTAL_NOME} organiza depósito de grãos, comercialização, fiscal e
-              financeiro da sua cerealista ou fazenda — com saldos confiáveis por produtor
-              e relatórios prontos para a safra.
+              O {PORTAL_NOME} foi pensado para o produtor rural que quer saber o custo real
+              de cada lavoura, a produtividade de cada safra e o resultado no bolso — e
+              também atende cerealistas e armazéns de grãos com depósito, comercialização,
+              fiscal e financeiro em uma única base.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Button asChild size="lg">
@@ -207,6 +238,42 @@ export default function PortalHome() {
         </div>
       </section>
 
+      {/* Para produtores rurais */}
+      <section id="produtores" className="container max-w-6xl px-4 py-16 md:py-20">
+        <div className="max-w-2xl mb-10">
+          <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
+            <Sprout className="h-3.5 w-3.5" />
+            Foco principal: produtor rural
+          </span>
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
+            Feito para quem planta, colhe e vende
+          </h2>
+          <p className="text-muted-foreground">
+            Seja você produtor de soja, milho, trigo ou de outras culturas, o {PORTAL_NOME}{" "}
+            reúne lavoura, custos, comercialização e financeiro no mesmo lugar — sem
+            planilhas soltas e sem retrabalho.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {publicoProdutor.map((p) => {
+            const Icon = p.icon;
+            return (
+              <article
+                key={p.titulo}
+                className="rounded-xl border border-border bg-card p-5 hover:border-primary/40 transition-colors"
+              >
+                <span className="inline-flex p-2.5 rounded-xl bg-primary/10 text-primary mb-4">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="font-semibold text-foreground mb-2">{p.titulo}</h3>
+                <p className="text-sm text-muted-foreground">{p.texto}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Indicadores em destaque */}
       <section className="border-y border-border bg-muted/30">
         <div className="container max-w-6xl px-4 py-10">
@@ -220,7 +287,6 @@ export default function PortalHome() {
                 Banco Central). A data de referência é sempre a publicada pela fonte —
                 grãos e câmbio saem no fim do dia.
               </p>
-
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link to="/indicadores">
@@ -248,7 +314,6 @@ export default function PortalHome() {
                   atualizadoEm={coletas?.[c.fonte]?.created_at ?? null}
                 />
               ))}
-
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -282,7 +347,6 @@ export default function PortalHome() {
             </li>
           ))}
         </ol>
-
       </section>
 
       {/* Módulos */}
@@ -293,10 +357,10 @@ export default function PortalHome() {
           </h2>
           <p className="text-muted-foreground">
             Módulos integrados que conversam entre si: lavoura, balança, depósito,
-            contratos e remessas, fiscal e financeiro em uma única base.
+            contratos e remessas, fiscal e financeiro em uma única base — para o produtor
+            rural e para a cerealista.
           </p>
         </div>
-
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {modulos.map((m) => {
@@ -326,7 +390,7 @@ export default function PortalHome() {
             </h2>
             <p className="text-muted-foreground mb-6">
               Um sistema construído para a realidade fiscal e operacional do agronegócio
-              brasileiro.
+              brasileiro, com o produtor rural no centro.
             </p>
             <ul className="space-y-3">
               {beneficios.map((b) => (
@@ -363,12 +427,13 @@ export default function PortalHome() {
               Agende uma demonstração
             </h2>
             <p className="text-muted-foreground mb-6">
-              Mostramos o sistema com dados parecidos com os da sua operação e explicamos
-              como funciona a implantação e a migração dos seus cadastros.
+              Mostramos o sistema com dados parecidos com os da sua propriedade ou
+              cerealista e explicamos como funciona a implantação e a migração dos seus
+              cadastros.
             </p>
             <ul className="space-y-3 text-sm text-muted-foreground">
               <li>• Apresentação online de aproximadamente 40 minutos</li>
-              <li>• Análise do fluxo atual da sua cerealista ou fazenda</li>
+              <li>• Análise do fluxo atual da sua fazenda ou cerealista</li>
               <li>• Plano de implantação e importação de dados existentes</li>
             </ul>
           </div>
