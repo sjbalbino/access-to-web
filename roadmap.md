@@ -13,3 +13,6 @@
 - [x] Adicionar escolha de safra na NF-e e filtrar vendas diretas pela safra cadastrada; separar notas antigas sem safra.
 
 Verificação: testes de regras aprovados; PDF/Excel exercitados no navegador com vendas simuladas; escolha da safra verificada sem salvar ou emitir NF-e real.
+
+- [x] Corrigir identificação do emitente em rascunhos sem vínculo, sem fallback silencioso para Focus NFe.
+- [x] Testar roteamento fiscal e conferir a tela sem emitir uma NF-e real.

@@ -16,66 +16,70 @@ export interface FocusNfeResult {
 
 // Roteamento multi-provedor: resolve o nome da edge function conforme o
 // api_provider do emitente da nota ("focusnfe" → focus-nfe-*, "acbrapi" → acbr-api-*, "unimake" → unimake-api-*).
-const providerCache = new Map<string, string>();
-
 function nomeFuncaoParaProvider(focusName: string, provider: string): string {
   if (provider === "unimake") return focusName.replace("focus-nfe", "unimake-api");
-  return provider === "acbrapi" ? focusName.replace("focus-nfe", "acbr-api") : focusName;
+  if (provider === "acbrapi") return focusName.replace("focus-nfe", "acbr-api");
+  if (provider === "focusnfe") return focusName;
+  throw new Error("Provedor fiscal não configurado. Confira o cadastro do emitente.");
 }
 
-// Referência gerada pela Focus NFe: nfe_<uuid da nota>_<timestamp>_<sufixo>.
-// ACBr usa "nfe_<hash 32 hex>" e Unimake usa a chave de acesso.
 const FOCUS_REF_REGEX = /^nfe_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_\d+_/i;
 
-/**
- * Identifica o provedor que EMITIU a nota (pode diferir do provedor atual do
- * emitente, quando houve troca de provedor). Retorna null se não for possível
- * deduzir pela própria nota.
- */
 export function detectarProvedorOrigemNota(uuidApi: string | null | undefined): string | null {
   if (uuidApi && FOCUS_REF_REGEX.test(uuidApi)) return "focusnfe";
   return null;
 }
 
 export async function resolverFuncaoPorNota(notaFiscalId: string | undefined, focusName: string): Promise<string> {
-  if (!notaFiscalId) return focusName;
-  const isDownload = focusName === "focus-nfe-download";
-  const cacheKey = isDownload ? `dl:${notaFiscalId}` : notaFiscalId;
-  const cached = providerCache.get(cacheKey);
-  if (cached) return nomeFuncaoParaProvider(focusName, cached);
-  try {
-    const { data } = await supabase
-      .from("notas_fiscais")
-      .select("emitente_id, uuid_api, emitentes_nfe!notas_fiscais_emitente_id_fkey(api_provider)")
-      .eq("id", notaFiscalId)
-      .maybeSingle();
-    const row = data as { uuid_api?: string | null; emitentes_nfe?: { api_provider?: string | null } | null } | null;
-    const atual = row?.emitentes_nfe?.api_provider || "focusnfe";
-    // Downloads de notas antigas vão ao provedor de origem (ex.: emitida na Focus antes da troca).
-    const provider = isDownload ? (detectarProvedorOrigemNota(row?.uuid_api) ?? atual) : atual;
-    providerCache.set(cacheKey, provider);
-    return nomeFuncaoParaProvider(focusName, provider);
-  } catch {
-    return focusName;
+  if (!notaFiscalId) throw new Error("Informe a nota fiscal para identificar o provedor.");
+  // Não cachear: o emitente pode mudar ou ser vinculado depois de abrir a tela.
+  const { data: row, error } = await supabase
+    .from("notas_fiscais")
+    .select("emitente_id, inscricao_produtor_id, status, uuid_api, emitentes_nfe!notas_fiscais_emitente_id_fkey(api_provider)")
+    .eq("id", notaFiscalId)
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível conferir o emitente da nota. Tente novamente.");
+  if (!row) throw new Error("Nota fiscal não encontrada ou sem permissão de acesso.");
+
+  if (focusName === "focus-nfe-download") {
+    const origem = detectarProvedorOrigemNota(row.uuid_api);
+    if (origem) return nomeFuncaoParaProvider(focusName, origem);
   }
+
+  let emitente = row.emitentes_nfe;
+  if (!row.emitente_id && focusName === "focus-nfe-emitir" && row.status === "rascunho") {
+    // Rascunhos antigos podem ter a inscrição correta, mas não o vínculo fiscal.
+    // Usa somente o emitente explicitamente cadastrado nessa inscrição (RLS ativo).
+    const { data: inscricao, error: inscricaoError } = await supabase
+      .from("inscricoes_produtor")
+      .select("emitente_id")
+      .eq("id", row.inscricao_produtor_id || "")
+      .maybeSingle();
+    if (inscricaoError) throw new Error("Não foi possível conferir o emitente da inscrição. Tente novamente.");
+    if (!inscricao?.emitente_id) throw new Error("Esta inscrição não tem Emitente NF-e vinculado. Confira o cadastro da inscrição.");
+    const { data: atualizado, error: updateError } = await supabase
+      .from("notas_fiscais")
+      .update({ emitente_id: inscricao.emitente_id })
+      .eq("id", notaFiscalId)
+      .eq("status", "rascunho")
+      .is("emitente_id", null)
+      .select("emitentes_nfe!notas_fiscais_emitente_id_fkey(api_provider)")
+      .single();
+    if (updateError || !atualizado) throw new Error("Não foi possível vincular o emitente. Recarregue a nota antes de emitir.");
+    emitente = atualizado.emitentes_nfe;
+  }
+  if (!emitente) throw new Error("Nota fiscal sem Emitente NF-e vinculado. Confira a inscrição e salve o rascunho.");
+  return nomeFuncaoParaProvider(focusName, emitente.api_provider);
 }
 
 async function resolverFuncaoPorEmitente(emitenteId: string, focusName: string): Promise<string> {
-  const key = `emit:${emitenteId}`;
-  const cached = providerCache.get(key);
-  if (cached) return nomeFuncaoParaProvider(focusName, cached);
-  try {
-    const { data } = await supabase
-      .from("emitentes_nfe")
-      .select("api_provider")
-      .eq("id", emitenteId)
-      .maybeSingle();
-    const provider = (data as { api_provider?: string | null } | null)?.api_provider || "focusnfe";
-    providerCache.set(key, provider);
-    return nomeFuncaoParaProvider(focusName, provider);
-  } catch {
-    return focusName;
-  }
+  const { data, error } = await supabase
+    .from("emitentes_nfe")
+    .select("api_provider")
+    .eq("id", emitenteId)
+    .maybeSingle();
+  if (error || !data) throw new Error("Não foi possível conferir o provedor do emitente. Tente novamente.");
+  return nomeFuncaoParaProvider(focusName, data.api_provider);
 }
 
 export function useFocusNfe() {
@@ -133,6 +137,8 @@ export function useFocusNfe() {
           details: { errors: validationErrors },
         };
       }
+
+      const fnEmitir = await resolverFuncaoPorNota(notaFiscalId, "focus-nfe-emitir");
 
       setStatus("mapeando");
 
@@ -249,7 +255,6 @@ export function useFocusNfe() {
 
 
       // Enviar para edge function do provedor configurado no emitente
-      const fnEmitir = await resolverFuncaoPorNota(notaFiscalId, "focus-nfe-emitir");
       const { data: rawData, error } = await supabase.functions.invoke(fnEmitir, {
         body: {
           notaFiscalId,
