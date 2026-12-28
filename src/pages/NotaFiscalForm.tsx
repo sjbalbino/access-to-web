@@ -179,6 +179,31 @@ const datetimeLocalParaIso = (valor: string | null | undefined): string | null =
   return limpo;
 };
 
+// Monta o valor do input datetime-local da Data de Emissão a partir da nota.
+// Quando o banco guarda só a data (meia-noite), completa o horário com a data
+// de autorização (ou, na falta dela, com a criação do registro / hora atual).
+const dataEmissaoParaInput = (
+  nota:
+    | {
+        data_emissao?: string | null;
+        data_autorizacao?: string | null;
+        created_at?: string | null;
+      }
+    | null
+    | undefined,
+): string => {
+  if (!nota?.data_emissao) return "";
+  const raw = nota.data_emissao;
+  const semHora =
+    !raw.includes("T") ||
+    /T00:00:00(\.0+)?(Z|[+-]00:?00)?$/.test(raw);
+  if (!semHora) return formatSP(raw, "yyyy-MM-dd'T'HH:mm") || "";
+  const dataPart = raw.slice(0, 10);
+  const fonteHora = nota.data_autorizacao || nota.created_at;
+  const hora = fonteHora ? formatSP(fonteHora, "HH:mm") : formatSP(new Date(), "HH:mm");
+  return `${dataPart}T${hora}`;
+};
+
 export default function NotaFiscalForm() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -288,7 +313,7 @@ export default function NotaFiscalForm() {
     safra_id: "",
     inscricao_produtor_id: "",
     cliente_fornecedor_id: "",
-    data_emissao: new Date().toISOString().slice(0, 10),
+    data_emissao: formatSP(new Date(), "yyyy-MM-dd'T'HH:mm"),
     data_saida_entrada: "",
     operacao: contraNotaData?.operacao ?? 1,
     natureza_operacao: contraNotaData?.natureza_operacao ?? "",
@@ -415,7 +440,7 @@ export default function NotaFiscalForm() {
         safra_id: existingNota.safra_id || "",
         inscricao_produtor_id: existingNota.inscricao_produtor_id || "",
         cliente_fornecedor_id: existingNota.cliente_fornecedor_id || "",
-        data_emissao: existingNota.data_emissao ? existingNota.data_emissao.slice(0, 10) : "",
+        data_emissao: dataEmissaoParaInput(existingNota as any),
         data_saida_entrada: paraDatetimeLocalSP(existingNota.data_saida_entrada),
         operacao: existingNota.operacao ?? 1,
         natureza_operacao: existingNota.natureza_operacao || "",
@@ -760,7 +785,7 @@ export default function NotaFiscalForm() {
         safra_id: cleanUuid(data.safra_id),
         inscricao_produtor_id: data.inscricao_produtor_id,
         natureza_operacao: data.natureza_operacao || "VENDA",
-        data_emissao: data.data_emissao || null,
+        data_emissao: datetimeLocalParaIso(data.data_emissao),
         data_saida_entrada: datetimeLocalParaIso(data.data_saida_entrada),
         operacao: data.operacao,
         finalidade: data.finalidade,
@@ -893,7 +918,7 @@ export default function NotaFiscalForm() {
         granja_id: granjaId,
         safra_id: cleanUuid(formData.safra_id),
         inscricao_produtor_id: formData.inscricao_produtor_id,
-        data_emissao: formData.data_emissao || null,
+        data_emissao: datetimeLocalParaIso(formData.data_emissao),
         data_saida_entrada: datetimeLocalParaIso(formData.data_saida_entrada),
         cfop_id: cleanUuid(formData.cfop_id),
         cliente_fornecedor_id: cleanUuid(formData.cliente_fornecedor_id),
@@ -1055,7 +1080,7 @@ export default function NotaFiscalForm() {
     try {
       const notaData: NotaFiscalData = {
         id,
-        data_emissao: formData.data_emissao || null,
+        data_emissao: datetimeLocalParaIso(formData.data_emissao),
         data_saida_entrada: datetimeLocalParaIso(formData.data_saida_entrada),
         natureza_operacao: formData.natureza_operacao || "",
         operacao: formData.operacao ?? 1,
@@ -1764,18 +1789,19 @@ export default function NotaFiscalForm() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="data_emissao">Data de Emissão *</Label>
+            <Label htmlFor="data_emissao">Data e Hora de Emissão *</Label>
             <Input
               id="data_emissao"
-              type="date"
+              type="datetime-local"
+              step={60}
               value={formData.data_emissao || ""}
               onChange={(e) => setFormData({ ...formData, data_emissao: e.target.value })}
               disabled={isReadOnly}
             />
             <p className="text-xs text-muted-foreground">
-              {existingNota?.data_emissao && existingNota.data_emissao.includes("T")
-                ? `Horário de emissão: ${formatDateTimeSP(existingNota.data_emissao)}`
-                : "O horário de emissão é definido pelo servidor no momento da transmissão à SEFAZ."}
+              {existingNota?.data_emissao && existingNota.data_emissao.includes("T") && !/T00:00:00/.test(existingNota.data_emissao)
+                ? `Emissão registrada em ${formatDateTimeSP(existingNota.data_emissao)} (horário de Brasília).`
+                : "No momento da transmissão à SEFAZ o servidor ajusta a data/hora de emissão para o instante real da autorização."}
             </p>
           </div>
           <div className="space-y-2">
@@ -2965,27 +2991,32 @@ export default function NotaFiscalForm() {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-muted-foreground">Data de Emissão</p>
-                <p className="font-medium">
-                  {nota?.data_emissao
-                    ? (() => {
-                        const dateStr = nota.data_emissao;
-                        // Data com horário: exibe data e hora no fuso de Brasília
-                        if (dateStr.includes('T') && !dateStr.includes('T00:00:00') && !dateStr.includes('T03:00:00')) {
-                          return formatDateTimeSP(dateStr);
-                        }
-                        // Data pura: mostra a data e, se houver, o horário de emissão registrado
-                        const datePart = dateStr.substring(0, 10);
-                        const [year, month, day] = datePart.split('-');
-                        const hora = nota.data_autorizacao
-                          ? formatSP(nota.data_autorizacao, "HH:mm")
-                          : nota.created_at
-                            ? formatSP(nota.created_at, "HH:mm")
-                            : "";
-                        return `${day}/${month}/${year}${hora ? ` ${hora}` : ""}`;
-                      })()
-                    : formData.data_emissao || "-"}
-                </p>
+                <p className="text-muted-foreground">Data e Hora de Emissão</p>
+                {isReadOnly ? (
+                  <p className="font-medium">
+                    {nota?.data_emissao
+                      ? (() => {
+                          const dateStr = nota.data_emissao;
+                          const semHora =
+                            !dateStr.includes("T") ||
+                            /T00:00:00(\.0+)?(Z|[+-]00:?00)?$/.test(dateStr);
+                          if (!semHora) return formatDateTimeSP(dateStr);
+                          const [year, month, day] = dateStr.substring(0, 10).split("-");
+                          const fonteHora = nota.data_autorizacao || nota.created_at;
+                          const hora = fonteHora ? formatSP(fonteHora, "HH:mm") : "";
+                          return `${day}/${month}/${year}${hora ? ` ${hora}` : ""}`;
+                        })()
+                      : "-"}
+                  </p>
+                ) : (
+                  <Input
+                    type="datetime-local"
+                    step={60}
+                    value={formData.data_emissao || ""}
+                    onChange={(e) => setFormData({ ...formData, data_emissao: e.target.value })}
+                    className="h-8 text-sm"
+                  />
+                )}
               </div>
               <div>
                 <p className="text-muted-foreground">Data e Hora de Saída/Entrada</p>
