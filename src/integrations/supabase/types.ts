@@ -3658,11 +3658,15 @@ export type Database = {
           mensagem: string | null
           nome: string
           origem: string
+          pagina_origem: string | null
           qtd_produtores: string | null
           status: string
           telefone: string | null
           uf: string | null
           updated_at: string
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3674,11 +3678,15 @@ export type Database = {
           mensagem?: string | null
           nome: string
           origem?: string
+          pagina_origem?: string | null
           qtd_produtores?: string | null
           status?: string
           telefone?: string | null
           uf?: string | null
           updated_at?: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
         }
         Update: {
           cidade?: string | null
@@ -3689,11 +3697,15 @@ export type Database = {
           mensagem?: string | null
           nome?: string
           origem?: string
+          pagina_origem?: string | null
           qtd_produtores?: string | null
           status?: string
           telefone?: string | null
           uf?: string | null
           updated_at?: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
         }
         Relationships: []
       }

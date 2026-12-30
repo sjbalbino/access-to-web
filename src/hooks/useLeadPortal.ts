@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { lerUtm } from "@/lib/utm";
 
 export const leadSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome completo").max(120),
@@ -25,6 +26,7 @@ export function useEnviarLead() {
       }
 
       const d = parsed.data;
+      const utm = lerUtm();
       const { error } = await supabase.from("leads_portal").insert({
         nome: d.nome,
         empresa: d.empresa || null,
@@ -35,6 +37,10 @@ export function useEnviarLead() {
         qtd_produtores: d.qtd_produtores || null,
         mensagem: d.mensagem || null,
         origem: "portal",
+        utm_source: utm.utm_source || null,
+        utm_medium: utm.utm_medium || null,
+        utm_campaign: utm.utm_campaign || null,
+        pagina_origem: utm.pagina_origem || null,
       });
 
       if (error) throw error;

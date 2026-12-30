@@ -1,9 +1,10 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Menu, Wheat, X, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { abrirWhatsapp, PORTAL_CONTATO, PORTAL_NOME, whatsappLink } from "@/config/portal";
+import { capturarUtm } from "@/lib/utm";
 
 interface PortalLayoutProps {
   children: ReactNode;
@@ -20,6 +21,12 @@ const navItems = [
 export function PortalLayout({ children }: PortalLayoutProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
+
+  // Registra a origem da campanha (UTMs) em qualquer página do portal.
+  useEffect(() => {
+    capturarUtm();
+  }, [location.pathname, location.search]);
+
   const wa = whatsappLink(
     `Olá! Vim pelo site do ${PORTAL_NOME} e gostaria de conhecer o sistema.`,
   );

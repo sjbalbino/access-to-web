@@ -66,6 +66,7 @@ import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog-provider";
 import PortalHome from "./pages/portal/Home";
 import PortalIndicadores from "./pages/portal/Indicadores";
 import PortalContato from "./pages/portal/Contato";
+import PortalCampanha from "./pages/portal/Campanha";
 
 
 
@@ -96,6 +97,7 @@ const App = () => (
               <Route path="/" element={<PortalHome />} />
               <Route path="/indicadores" element={<PortalIndicadores />} />
               <Route path="/contato" element={<PortalContato />} />
+              <Route path="/campanha" element={<PortalCampanha />} />
 
               {/* Autenticação */}
               <Route path="/auth" element={<Auth />} />
